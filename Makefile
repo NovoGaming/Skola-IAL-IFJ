@@ -1,0 +1,19 @@
+
+build: # TODO
+
+debug: CFLAGS += '-DDEBUG'
+debug: build
+
+test: CFLAGS += '-DDEBUG'
+test: test_logger
+	./test_logger
+
+test_logger: test_logger.o logger.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+%.o: %.c
+	$(CC) $(CFLAGS) $^ -c -o $@
+
+
+clean:
+	rm test_logger logger.o test_logger.o
