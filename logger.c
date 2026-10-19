@@ -1,54 +1,52 @@
 #include "logger.h"
 
 
-//Define default verbosity.
+//Vychozi uroven tisku
 #ifdef DEFAULT_VERBOSITY
-//Was set, use that as default.
+// Pouzij kompilacni parametr
 int verbosity_level = DEFAULT_VERBOSITY;
 #else
-//None was set, use "warning".
+// Nezadano behem kompilace, pouzij "warnings"
 int verbosity_level = verbosity_warnings;
 #endif
 
-//Sets verbosity level.
-//	All normal messages are checked against this threshold; if their level is higher (I.E. lower priority), it gets discarded.
-//	All debug messages get printed, REGARDLESS of this threshold. (As long DEBUG is active via the -DDEBUG flag.)
+//Nastav uroven vypisu zprav.
+//Zprava se vytiskne, pokud jeji uroven je kritictejsi ( = nizsi/rovna) nez uroven vypisu
 void set_verbosity(int verbosity){
 	verbosity_level = verbosity;
 }
 
-//Converting verbosity levels to types.
+//Tabulka na prevod typ -> zpravu
 const char* message_type[] = {
 	IN_RED("ERROR"),
 	IN_YELLOW("WARN "),
 	IN_BLUE("INFO ")
 };
+#define N_MESSAGE_TYPES (sizeof(message_type) / sizeof(*message_type))
 
-//TODO translate?
-//Check verbosity level and print message if below threshold. Generic method, variants implemented via macros.
+//Genericka metoda pro tisk zprav.
+//  Zkontroluje uroven vypisu a pripande vytiskne zpravu
 void print_message(int level,char* format,...){
 	const char* str_type = IN_RED("[?????]");	//default state
 	//setup argv
 	va_list vfp_args;
 	va_start(vfp_args,format);
 
-	//If level within reasonable threshold, consider printing:
-		//The sizeof/sizeof construct is used to determine the actual count of elements within the array.
-	if(level >= 0 && level < sizeof(message_type) / sizeof(*message_type)){
-		//If also within threshold, print
-		if(level <= verbosity_level){
-			//level first, message after
-			fputs(message_type[level],stderr);
-			vfprintf(stderr,format,vfp_args);
+	//Zkontroluj zda je zprava v rozumnem rozmezi
+		//tzn. mezi 0 a poctu typu ( = velikost pole message_types)
+	if(level >= 0 && level < N_MESSAGE_TYPES){
+		//Pokud tisteni zpravy povoleno, vytiskni
+		if(level < verbosity_level){
+			fputs(message_type[level],stderr);	//zacni kritickosti
+			vfprintf(stderr,format,vfp_args);	//pokracuj formatem
 		}
-		//cleanup
+		//vycisti argv
 		va_end(vfp_args);
+		return;
 	}else{
-		//If outside allowed range (mainly not in type table), print debug message,cleanup,return.
-		//Happens regardless of threshold to weed out invalid logging levels ASAP.
+		//Sanity check selhal: neznamy typ.
+		//Vytiskni meta-chybu abychom ji nasli co nejdriv.
 		DEBUG_ERROR("Invalid logging level %i on the following format string: \"%s\"\r\n",level,format);
 		va_end(vfp_args);
 	}
-	//Note on the order of checks - the first condition should always pass,
-	//therefore it is a positive check. This way, gcc should implement it via branch-on-error
 }
