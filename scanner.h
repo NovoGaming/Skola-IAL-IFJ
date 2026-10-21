@@ -66,6 +66,6 @@ typedef struct{
     }attribute;
 } Token;
 
-Token get_next_tokne();
+Token get_next_token();
 
 #endif
