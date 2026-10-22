@@ -207,6 +207,52 @@ Token get_next_token(){
                 token.type = TOKEN_OP_MUL;
                 return token;
             case '/':
+                c = fgetc(stdin);
+                int star = 0;
+                int new_line = 0;
+                if (c=='/') {
+                    while (c!='\n' && c!=EOF) {
+                        c = fgetc(stdin);
+                    }
+                    token.type = TOKEN_EOL;
+                    return token;
+                }else if (c=='*') {
+                    star++;
+                    while (star>0) {
+                        c = fgetc(stdin);
+                        switch (c) {
+                            case '/':
+                                c = fgetc(stdin);
+                                if (c=='*') {
+                                    star++;
+                                }else {
+                                    ungetc(c, stdin);
+                                }
+                                break;
+                            case '*':
+                                c = fgetc(stdin);
+                                if (c=='/') {
+                                    star--;
+                                }else {
+                                    ungetc(c, stdin);
+                                }
+                                break;
+                            case '\n':
+                                new_line++;
+                                break;
+                            case EOF:
+                                fprintf(stderr, "Lexikalni chyba 1: Neukonceny blokovy komentar\n");
+                                exit(1);
+                        }
+                    }
+                    if (new_line > 0) {
+                        token.type = TOKEN_EOL;
+                        return token;
+                    }else {
+                        return get_next_token();
+                    }
+                }
+                ungetc(c, stdin);
                 token.type = TOKEN_OP_DIV;
                 return token;
             case '<':
@@ -254,10 +300,12 @@ Token get_next_token(){
                 token.type = TOKEN_EOL;
                 return token;
             default:
-            //chyba
-            break;
+                fprintf(stderr, "Lexikalni chyba 1: Neznamy znak '%c'\n", c);
+                exit(1);
         }
     
     }                   //speciálních znaky
-    
+    Token end;
+    end.type = TOKEN_EOF;
+    return end;
 }
