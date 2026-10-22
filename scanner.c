@@ -62,11 +62,14 @@ Token get_next_token(){
     while (isspace(c)&&c!='\n') {            //"maže" všechny mezery na začátku vstupu
         c = fgetc(stdin);
     }
+
     if (isalpha(c) || c == '_') {   //čtení identifkátoru nebo keywordu
         DynamicString word;
         if (string_init(&word)!=0) {
-            //zde bude chybová hláška
+            fprintf(stderr, "Cyba 99:Chyba alkoace paměti");
+            exit(99);
         }
+
         while (isalnum(c) || c == '_') {
             string_add_character(&word, c);
             c=fgetc(stdin);
@@ -76,14 +79,23 @@ Token get_next_token(){
         token.attribute.s_val = word.str;
         return token;
         
+    
     }else if (isdigit(c)) {         //čtení čísla
-        int comma = 0;
+        int is_double = 0;
         DynamicString word;
         if (string_init(&word)!=0) {
-            //zde bude chybová hláška
+            fprintf(stderr, "Cyba 99:Chyba alkoace paměti");
+            exit(99);
         }
-        while (isdigit(c) || c =='.') {
-            if (c=='.' && comma != 0) {
+
+        while (isdigit(c) || c =='.' || c=='_' || c=='e' || c=='E') {
+            
+            if (c=='_') {
+                c = fgetc(stdin);
+                continue;
+            }
+
+            if (c=='.' && is_double != 0) {
                 ungetc(c, stdin);
                 Token token;
                 token.type = TOKEN_TYPE_DOUBLE;
@@ -91,19 +103,40 @@ Token get_next_token(){
                 token.attribute.d_val=strtod(word.str, &end);
                 return token;
             }
+
             if (c=='.') {
-                comma++;
+                is_double++;
             }
+
+            if (c=='e' || c=='E') {
+                is_double = 1;
+                string_add_character(&word, c);
+                c=fgetc(stdin);
+
+                if (c=='+' || c=='-') {
+                    string_add_character(&word, c);
+                    c=fgetc(stdin);
+                }
+
+                if (!isdigit(c)) {
+                    fprintf(stderr,"Lexikální chyba 1:nepllatný exponent \n");   
+                    exit(1);
+                }
+                continue;
+            }
+
             string_add_character(&word, c);
             c=fgetc(stdin);
         }ungetc(c, stdin);
-        if (comma !=0) {
+
+        if (is_double !=0) {
                 Token token;
                 token.type = TOKEN_TYPE_DOUBLE;
                 char* end;
                 token.attribute.d_val=strtod(word.str, &end);
                 return token;
         }
+
         Token token;
         token.type = TOKEN_TYPE_INT;
         token.attribute.i_val = atoi(word.str);
@@ -111,32 +144,38 @@ Token get_next_token(){
 
 
 
-    }else if (c == '"') {
+    }else if (c == '"') {           //čtení stringů
         DynamicString word;
-            if (string_init(&word)!=0) {
-                //zde bude chybová hláška
+        if (string_init(&word)!=0) {
+            fprintf(stderr, "Cyba 99: Chyba alkoace paměti");
+            exit(99);
         }
+
         c = fgetc(stdin);
-        if (c == '"') {
+
+        if (c == '"') {             
             c = fgetc(stdin);
-            if (c != '"') {
+            if (c != '"') {         //větev pro prázdný string
                 ungetc(c, stdin);
                 Token token;
                 token.type = TOKEN_TYPE_STRING;
                 token.attribute.s_val=word.str;
                 return token;
             }
+
             c = fgetc(stdin);
             int quot=0;
             while (1) {
-                if (c=='"') {
+                if (c=='"') {       //větev pro víceřádkový string
                     quot++;
+
                     if (quot>2) {
                         Token token;
                         token.type = TOKEN_TYPE_STRING;
                         token.attribute.s_val=word.str;
                         return token;
                     }
+
                 }else {
                     for (int i = 0; i<quot; i++) {
                         string_add_character(&word, '"');
@@ -146,10 +185,12 @@ Token get_next_token(){
                 }
                 c=fgetc(stdin);
             }
+
         }else {
-            while (c!='"') {
+            while (c!='"') {       //Větev pro jednořádkový string
                 if (c=='\n'||c==EOF) {
-                    //Chybová hláška 1 a ukončení
+                    fprintf(stderr, "Lexikální chyba 1: Jednořádkový string obsahuje EOL/EOF\n");
+                    exit(1);
                 }
                 if (c=='\\') {
                     c=fgetc(stdin);
@@ -170,7 +211,8 @@ Token get_next_token(){
                             string_add_character(&word, '\t');
                             break;
                         default:
-                            //chyová hláška a ukončení
+                            fprintf(stderr, "Lexikální chyba 1: Nepodporovaná escape sekvence\n");
+                            exit(1);
                             break;
                     }
                 }else {
@@ -186,30 +228,37 @@ Token get_next_token(){
 
 
 
-    }else {
+    }else {                         //speciální znaky
         Token token;
         switch (c) {
             case '=':
                 c = fgetc(stdin);
+
                 if (c=='=') {
                     token.type = TOKEN_EQ;
                     return token;
-                }ungetc(c, stdin);
+                }
+                ungetc(c, stdin);
                 token.type = TOKEN_OP_ASSIGN;
                 return token;
+
             case '+':
                 token.type = TOKEN_OP_PLUS;
                 return token;
+
             case '-':
                 token.type = TOKEN_OP_MINUS;
                 return token;
+
             case '*':
                 token.type = TOKEN_OP_MUL;
                 return token;
+
             case '/':
                 c = fgetc(stdin);
                 int star = 0;
                 int new_line = 0;
+
                 if (c=='/') {
                     while (c!='\n' && c!=EOF) {
                         c = fgetc(stdin);
@@ -221,6 +270,7 @@ Token get_next_token(){
                     while (star>0) {
                         c = fgetc(stdin);
                         switch (c) {
+
                             case '/':
                                 c = fgetc(stdin);
                                 if (c=='*') {
@@ -229,6 +279,7 @@ Token get_next_token(){
                                     ungetc(c, stdin);
                                 }
                                 break;
+
                             case '*':
                                 c = fgetc(stdin);
                                 if (c=='/') {
@@ -237,9 +288,11 @@ Token get_next_token(){
                                     ungetc(c, stdin);
                                 }
                                 break;
+
                             case '\n':
                                 new_line++;
                                 break;
+
                             case EOF:
                                 fprintf(stderr, "Lexikalni chyba 1: Neukonceny blokovy komentar\n");
                                 exit(1);
@@ -255,6 +308,7 @@ Token get_next_token(){
                 ungetc(c, stdin);
                 token.type = TOKEN_OP_DIV;
                 return token;
+
             case '<':
                 c = fgetc(stdin);
                 if (c=='=') {
@@ -263,6 +317,7 @@ Token get_next_token(){
                 }ungetc(c, stdin);
                 token.type = TOKEN_LT;
                 return token;
+
             case '>':
                 c = fgetc(stdin);
                 if (c=='=') {
@@ -271,40 +326,50 @@ Token get_next_token(){
                 }ungetc(c, stdin);
                 token.type = TOKEN_GT;
                 return token;
+
             case '(':
                 token.type = TOKEN_LBRAC;
                 return token;
+            
             case ')':
                 token.type = TOKEN_RBRAC;
                 return token;
+            
             case ':':
                 token.type = TOKEN_COLON;
                 return token;
+            
             case ',':
                 token.type = TOKEN_COMMA;
                 return token;
+            
             case '.':
                 token.type = TOKEN_DOT;
                 return token;
+            
             case '!':
                 c = fgetc(stdin);
                 if (c=='=') {
                     token.type = TOKEN_NEQ;
                     return token;
                 }ungetc(c, stdin);
-                //chyba
+                    fprintf(stderr, "Lexikální chyba 1:Neplatný znak\n");
+                    exit(1);
+
             case EOF:
                 token.type = TOKEN_EOF;
                 return token;
-            case '\n':
+            
+                case '\n':
                 token.type = TOKEN_EOL;
                 return token;
-            default:
+            
+                default:
                 fprintf(stderr, "Lexikalni chyba 1: Neznamy znak '%c'\n", c);
                 exit(1);
         }
     
-    }                   //speciálních znaky
+    }
     Token end;
     end.type = TOKEN_EOF;
     return end;
