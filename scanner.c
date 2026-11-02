@@ -58,12 +58,73 @@ TokenType is_token_kw(char* str){   //funkce kontrolující zda se jedná o keyw
 }
 
 Token get_next_token(){
-    int c = fgetc(stdin);          
-    while (isspace(c)&&c!='\n') {            //"maže" všechny mezery na začátku vstupu
-        c = fgetc(stdin);
-    }
+    int c = fgetc(stdin);
+    static int bracket = 0;
+    static int start_of_line = 1;
+    static int block_stack[100];
+    static int block_top = 0;
+    static int space_count = 0;
 
-    if (isalpha(c) || c == '_') {   //čtení identifkátoru nebo keywordu
+   if (start_of_line > 0 && bracket == 0) {
+        
+        if (start_of_line == 1) {
+            space_count = 0;
+            while (c == ' ') {
+                space_count++;
+                c = fgetc(stdin);
+            }
+            
+            if (c == '\t') {
+                fprintf(stderr, "Lexikalni chyba 1: Tabulator v odsazeni\n");
+                exit(1);
+            }
+
+            if (c != '\n' && c != EOF && c != '/') {
+
+                if (space_count < block_stack[block_top]) {
+                    int valid = 0;
+                    for (int i = 0; i <= block_top; i++) {
+                        if (block_stack[i] == space_count) valid = 1;
+                    }
+                    if (!valid) {
+                        fprintf(stderr, "Lexikalni chyba 1: Neplatna uroven odsazeni\n");
+                        exit(1);
+                    }
+                }
+                start_of_line = 2; 
+            }
+        }
+
+        if (start_of_line == 2) {
+            if (space_count > block_stack[block_top]) {
+                block_top++;
+                block_stack[block_top] = space_count;
+                start_of_line = 0;
+                ungetc(c, stdin);
+                
+                Token token;
+                token.type = TOKEN_BLOCK_START;
+                return token;
+                
+            } else if (space_count < block_stack[block_top]) {
+                block_top--;
+                ungetc(c, stdin);
+            
+                Token token;
+                token.type = TOKEN_BLOCK_END;
+                return token; 
+                
+            } else {
+                start_of_line = 0; 
+            }
+        }
+
+    } else {          
+        while (isspace(c) && c != '\n') {            
+            c = fgetc(stdin);
+        }
+    }
+    if (isalpha(c) || c == '_') {
         DynamicString word;
         if (string_init(&word)!=0) {
             fprintf(stderr, "Cyba 99:Chyba alkoace paměti");
@@ -263,6 +324,7 @@ Token get_next_token(){
                     while (c!='\n' && c!=EOF) {
                         c = fgetc(stdin);
                     }
+                    start_of_line = 1;
                     token.type = TOKEN_EOL;
                     return token;
                 }else if (c=='*') {
@@ -299,6 +361,7 @@ Token get_next_token(){
                         }
                     }
                     if (new_line > 0) {
+                        start_of_line = 1;
                         token.type = TOKEN_EOL;
                         return token;
                     }else {
@@ -328,10 +391,12 @@ Token get_next_token(){
                 return token;
 
             case '(':
+                bracket++;
                 token.type = TOKEN_LBRAC;
                 return token;
             
             case ')':
+                bracket--;
                 token.type = TOKEN_RBRAC;
                 return token;
             
@@ -361,6 +426,7 @@ Token get_next_token(){
                 return token;
             
                 case '\n':
+                start_of_line = 1;
                 token.type = TOKEN_EOL;
                 return token;
             
