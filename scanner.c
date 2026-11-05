@@ -59,16 +59,16 @@ TokenType is_token_kw(char* str){   //funkce kontrolující zda se jedná o keyw
 
 Token get_next_token(){
     int c = fgetc(stdin);
-    static int bracket = 0;
-    static int start_of_line = 1;
-    static int block_stack[100];
-    static int block_top = 0;
-    static int space_count = 0;
+    static int bracket = 0;         //počet otevřených závorek (při >0 se neřeší odřádkování)
+    static int start_of_line = 1;   //1 = čtení mezer, 2 = generování odsazení, 0 = není začátek
+    static int block_stack[100];    //pole s hodnotami odsazení
+    static int block_top = 0;       //úroven nejvyššího odsazení (bloku) 
+    static int space_count = 0;     //počet mezer při odsazení
 
-   if (start_of_line > 0 && bracket == 0) {
+   if (start_of_line > 0 && bracket == 0) {     //kontrola odsazení
         
-        if (start_of_line == 1) {
-            space_count = 0;
+        if (start_of_line == 1) {       
+            space_count = 0;        //zjišění počtu mezer
             while (c == ' ') {
                 space_count++;
                 c = fgetc(stdin);
@@ -79,24 +79,25 @@ Token get_next_token(){
                 exit(1);
             }
 
-            if (c != '\n' && c != EOF && c != '/') {
+            if (c != '\n' && c != EOF && c != '/') {    //prázdné řádky a komentáře se ignorují
 
+                //Kontrola zda není odazení jiné než máme uložené
                 if (space_count < block_stack[block_top]) {
                     int valid = 0;
                     for (int i = 0; i <= block_top; i++) {
                         if (block_stack[i] == space_count) valid = 1;
                     }
-                    if (!valid) {
+                    if (!valid) {   
                         fprintf(stderr, "Lexikalni chyba 1: Neplatna uroven odsazeni\n");
                         exit(1);
                     }
                 }
-                start_of_line = 2; 
+                start_of_line = 2;      //... = 2 => generování odsazení
             }
         }
 
         if (start_of_line == 2) {
-            if (space_count > block_stack[block_top]) {
+            if (space_count > block_stack[block_top]) { //vstup do vyššího bloku
                 block_top++;
                 block_stack[block_top] = space_count;
                 start_of_line = 0;
@@ -106,7 +107,7 @@ Token get_next_token(){
                 token.type = TOKEN_BLOCK_START;
                 return token;
                 
-            } else if (space_count < block_stack[block_top]) {
+            } else if (space_count < block_stack[block_top]) {  //výstup z nejvyššího bloku
                 block_top--;
                 ungetc(c, stdin);
             
@@ -114,16 +115,18 @@ Token get_next_token(){
                 token.type = TOKEN_BLOCK_END;
                 return token; 
                 
-            } else {
+            } else {    //setrvání ve stejném bloku
                 start_of_line = 0; 
             }
         }
 
     } else {          
-        while (isspace(c) && c != '\n') {            
+        while (isspace(c) && c != '\n') {   //mazání mezer uporstřed řádku   
             c = fgetc(stdin);
         }
     }
+
+    //část pro slovní tokeny (keywords a identifikátor)
     if (isalpha(c) || c == '_') {
         DynamicString word;
         if (string_init(&word)!=0) {
@@ -140,9 +143,9 @@ Token get_next_token(){
         token.attribute.s_val = word.str;
         return token;
         
-    
-    }else if (isdigit(c)) {         //čtení čísla
-        int is_double = 0;
+    //čtení čísla
+    }else if (isdigit(c)) {         
+        int is_double = 0; 
         DynamicString word;
         if (string_init(&word)!=0) {
             fprintf(stderr, "Cyba 99:Chyba alkoace paměti");
@@ -151,12 +154,12 @@ Token get_next_token(){
 
         while (isdigit(c) || c =='.' || c=='_' || c=='e' || c=='E') {
             
-            if (c=='_') {
+            if (c=='_') {   //číslo může obsahovat "_", ale v tokenu se nepromítne
                 c = fgetc(stdin);
                 continue;
             }
 
-            if (c=='.' && is_double != 0) {
+            if (c=='.' && is_double != 0) { //získáme druhou "." => číslo skončilo
                 ungetc(c, stdin);
                 Token token;
                 token.type = TOKEN_TYPE_DOUBLE;
@@ -165,7 +168,7 @@ Token get_next_token(){
                 return token;
             }
 
-            if (c=='.') {
+            if (c=='.') {   //první tečka => změna na double
                 is_double++;
             }
 
@@ -179,7 +182,7 @@ Token get_next_token(){
                     c=fgetc(stdin);
                 }
 
-                if (!isdigit(c)) {
+                if (!isdigit(c)) {  //za "E/e" musí náalsedovat číslo
                     fprintf(stderr,"Lexikální chyba 1:nepllatný exponent \n");   
                     exit(1);
                 }
@@ -204,8 +207,8 @@ Token get_next_token(){
         return token;
 
 
-
-    }else if (c == '"') {           //čtení stringů
+    //čtení stringů
+    }else if (c == '"') {           
         DynamicString word;
         if (string_init(&word)!=0) {
             fprintf(stderr, "Cyba 99: Chyba alkoace paměti");
@@ -216,7 +219,9 @@ Token get_next_token(){
 
         if (c == '"') {             
             c = fgetc(stdin);
-            if (c != '"') {         //větev pro prázdný string
+
+            //větev pro prázdný string
+            if (c != '"') {         
                 ungetc(c, stdin);
                 Token token;
                 token.type = TOKEN_TYPE_STRING;
@@ -225,12 +230,19 @@ Token get_next_token(){
             }
 
             c = fgetc(stdin);
-            int quot=0;
+            int quot=0; //počet uvozovek
+
+            //větev pro víceřádkový string            
             while (1) {
-                if (c=='"') {       //větev pro víceřádkový string
+                if (c == EOF) {
+                fprintf(stderr, "Lexikalni chyba 1: Neukonceny vicekradkovy string\n");
+                exit(1);
+                }
+
+                if (c=='"') {       
                     quot++;
 
-                    if (quot>2) {
+                    if (quot>2) {   //pokud jsou 3 uvozovky za sebou, string končí
                         Token token;
                         token.type = TOKEN_TYPE_STRING;
                         token.attribute.s_val=word.str;
@@ -238,9 +250,10 @@ Token get_next_token(){
                     }
 
                 }else {
-                    for (int i = 0; i<quot; i++) {
+                    for (int i = 0; i<quot; i++) {  //vypíše uvozovky, pokud nejsou 3 za sebou
                         string_add_character(&word, '"');
                     }
+
                     quot = 0;
                     string_add_character(&word, c);
                 }
@@ -248,14 +261,17 @@ Token get_next_token(){
             }
 
         }else {
-            while (c!='"') {       //Větev pro jednořádkový string
+
+            //Větev pro jednořádkový string
+            while (c!='"') {       
                 if (c=='\n'||c==EOF) {
                     fprintf(stderr, "Lexikální chyba 1: Jednořádkový string obsahuje EOL/EOF\n");
                     exit(1);
                 }
                 if (c=='\\') {
                     c=fgetc(stdin);
-                    switch (c) {
+                    //switch pro podporované escape sekvence
+                    switch (c) {    
                         case '\\':
                             string_add_character(&word, '\\');
                             break;
@@ -276,7 +292,7 @@ Token get_next_token(){
                             exit(1);
                             break;
                     }
-                }else {
+                }else { //pro obyčejné znaky
                     string_add_character(&word, c);
                 }
                 c=fgetc(stdin);
@@ -291,6 +307,7 @@ Token get_next_token(){
 
     }else {                         //speciální znaky
         Token token;
+        //swicth pro všechny podporované speciální znaky
         switch (c) {
             case '=':
                 c = fgetc(stdin);
@@ -315,24 +332,27 @@ Token get_next_token(){
                 token.type = TOKEN_OP_MUL;
                 return token;
 
-            case '/':
+            case '/':   //case kde se řeší komentáře
                 c = fgetc(stdin);
-                int star = 0;
+                int star = 0;   //počítadlo "otevření" komentáře
                 int new_line = 0;
 
-                if (c=='/') {
+                //jendořádkový komentář
+                if (c=='/') {   
                     while (c!='\n' && c!=EOF) {
                         c = fgetc(stdin);
                     }
-                    start_of_line = 1;
-                    token.type = TOKEN_EOL;
-                    return token;
+                    ungetc(c,stdin);
+                    return get_next_token();
+
+                //víceřádkový komentář
                 }else if (c=='*') {
                     star++;
                     while (star>0) {
                         c = fgetc(stdin);
+                        
+                        //switch pro zjištění konce komentáře
                         switch (c) {
-
                             case '/':
                                 c = fgetc(stdin);
                                 if (c=='*') {
@@ -360,10 +380,12 @@ Token get_next_token(){
                                 exit(1);
                         }
                     }
-                    if (new_line > 0) {
+
+                    if (new_line > 0 && bracket == 0) { //pokud komentář obsahuje \n, chová se jako EOL
                         start_of_line = 1;
                         token.type = TOKEN_EOL;
                         return token;
+
                     }else {
                         return get_next_token();
                     }
@@ -426,6 +448,9 @@ Token get_next_token(){
                 return token;
             
                 case '\n':
+                if (bracket > 0 ) { //pokud jsme v závorce, EOL se nepočítá
+                    return get_next_token();
+                }
                 start_of_line = 1;
                 token.type = TOKEN_EOL;
                 return token;
