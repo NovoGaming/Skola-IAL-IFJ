@@ -1,4 +1,3 @@
-#include <iso646.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,8 +18,18 @@ int string_init(DynamicString *s){
         return -1;  //kontrola mallocu
 
     s->capacity=4;
+    return 0;
+}
+
+//Resetování stringu
+int string_reset(DynamicString *s){
+    if (s->str == NULL) {       //pokud ještě není vytvořen => vytvoření
+        if (string_init(s)!=0) {
+            exit(99);
+        }
+    }
     s->str[0]='\0';
-    s->length=0;        //vytvoření prázdného stringu
+    s->length=0; 
 
     return 0;
 }
@@ -43,7 +52,8 @@ int string_add_character(DynamicString *s, char c){
     return 0;
 }
 
-TokenType is_token_kw(char* str){   //funkce kontrolující zda se jedná o keyword
+//funkce kontrolující zda se jedná o keyword
+TokenType is_token_kw(char* str){   
     if (strcmp(str,"def")==0) return TOKEN_KW_DEF;
     if (strcmp(str,"do")==0) return TOKEN_KW_DO;
     if (strcmp(str,"else")==0) return TOKEN_KW_ELSE;
@@ -58,6 +68,9 @@ TokenType is_token_kw(char* str){   //funkce kontrolující zda se jedná o keyw
 }
 
 Token get_next_token(){
+    static DynamicString word = {NULL, 0, 0};
+    string_reset(&word);
+    
     int c = fgetc(stdin);
     static int bracket = 0;         //počet otevřených závorek (při >0 se neřeší odřádkování)
     static int start_of_line = 1;   //1 = čtení mezer, 2 = generování odsazení, 0 = není začátek
@@ -128,29 +141,21 @@ Token get_next_token(){
 
     //část pro slovní tokeny (keywords a identifikátor)
     if (isalpha(c) || c == '_') {
-        DynamicString word;
-        if (string_init(&word)!=0) {
-            fprintf(stderr, "Cyba 99:Chyba alkoace paměti");
-            exit(99);
-        }
-
+        
         while (isalnum(c) || c == '_') {
             string_add_character(&word, c);
             c=fgetc(stdin);
         }ungetc(c, stdin);
         Token token;
         token.type = is_token_kw(word.str);
-        token.attribute.s_val = word.str;
+        if (token.type == TOKEN_IDENTIFIER) {
+            token.attribute.s_val=strdup(word.str);
+        }
         return token;
         
     //čtení čísla
     }else if (isdigit(c)) {         
         int is_double = 0; 
-        DynamicString word;
-        if (string_init(&word)!=0) {
-            fprintf(stderr, "Cyba 99:Chyba alkoace paměti");
-            exit(99);
-        }
 
         while (isdigit(c) || c =='.' || c=='_' || c=='e' || c=='E') {
             
@@ -209,11 +214,6 @@ Token get_next_token(){
 
     //čtení stringů
     }else if (c == '"') {           
-        DynamicString word;
-        if (string_init(&word)!=0) {
-            fprintf(stderr, "Cyba 99: Chyba alkoace paměti");
-            exit(99);
-        }
 
         c = fgetc(stdin);
 
@@ -225,7 +225,7 @@ Token get_next_token(){
                 ungetc(c, stdin);
                 Token token;
                 token.type = TOKEN_TYPE_STRING;
-                token.attribute.s_val=word.str;
+                token.attribute.s_val=strdup(word.str);
                 return token;
             }
 
@@ -245,7 +245,7 @@ Token get_next_token(){
                     if (quot>2) {   //pokud jsou 3 uvozovky za sebou, string končí
                         Token token;
                         token.type = TOKEN_TYPE_STRING;
-                        token.attribute.s_val=word.str;
+                        token.attribute.s_val=strdup(word.str);
                         return token;
                     }
 
@@ -299,7 +299,7 @@ Token get_next_token(){
             }
             Token token;
             token.type = TOKEN_TYPE_STRING;
-            token.attribute.s_val=word.str;
+            token.attribute.s_val=strdup(word.str);
             return token;
         }
 
