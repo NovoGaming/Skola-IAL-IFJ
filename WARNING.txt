@@ -1,3 +1,2 @@
 WARNING:
-    Remember to collapse all files from their own folders into Single src/<all .c .h files>
-    before submitting!!!
+    Remember to collapse all files from their own folders into single src/<all .c .h files> and remove .gitignore and        this file before submitting!!!
