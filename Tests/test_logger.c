@@ -1,4 +1,4 @@
-#include "logger.h"
+#include "../../logger.h"
 int main(int argc,char** argv){
 	DEBUG_ERR("Not good!");
 	DEBUG_WARN("Warning!");

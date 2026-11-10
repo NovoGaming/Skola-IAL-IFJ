@@ -6,7 +6,7 @@ debug: build
 
 test: CFLAGS += '-DDEBUG'
 test: test_logger
-	./test_logger
+	./test/test_logger
 
 test_logger: test_logger.o logger.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
