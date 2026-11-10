@@ -1,4 +1,5 @@
 # macOS systemove soubory
 .DS_Store
 __MACOSX/
+# CLion files
 .idea
