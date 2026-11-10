@@ -1,0 +1,71 @@
+#ifndef SCANNER_H
+#define SCANNER_H
+
+typedef enum {
+//klíčová slova
+    TOKEN_KW_DEF,
+    TOKEN_KW_DO,
+    TOKEN_KW_ELSE,
+    TOKEN_KW_IF,
+    TOKEN_KW_IMPORT,
+    TOKEN_KW_RETURN,
+    TOKEN_KW_THEN,
+    TOKEN_KW_VAL,
+    TOKEN_KW_VAR,
+    TOKEN_KW_WHILE,
+
+//datové typy
+    TOKEN_TYPE_DOUBLE,
+    TOKEN_TYPE_INT,
+    TOKEN_TYPE_STRING,
+    TOKEN_TYPE_UNIT,
+
+//Identifikátory
+    TOKEN_IDENTIFIER,
+    TOKEN_LIT_INT,
+    TOKEN_LIT_STRING,
+    TOKEN_LIT_DOUBLE,
+
+//Matematické operátory
+    TOKEN_OP_ASSIGN,
+    TOKEN_OP_PLUS,
+    TOKEN_OP_MINUS,
+    TOKEN_OP_MUL,
+    TOKEN_OP_DIV,
+    
+//relační
+    TOKEN_EQ,   // ==
+    TOKEN_NEQ,  // !=
+    TOKEN_LT,   // < 
+    TOKEN_GT,   // >
+    TOKEN_LTE,  // <=
+    TOKEN_GTE,  // >=
+
+//odělovače
+    TOKEN_LBRAC,    // (
+    TOKEN_RBRAC,    // )
+    TOKEN_COLON,    // : (PRO URČENÍ TYPU)
+    TOKEN_COMMA,    // ,
+    TOKEN_DOT,      // .
+
+//řídíci znaky
+    TOKEN_EOL,          //KONE ŘÁDKU
+    TOKEN_EOF,          //KONEC SOUBORU
+    TOKEN_ERROR,        //CHYBA
+    TOKEN_BLOCK_START,  //VSTUP DO BLOKU
+    TOKEN_BLOCK_END,    //VÝSTUP Z BLOKU
+
+}TokenType;
+
+typedef struct{
+    TokenType type;
+    union{
+        int i_val;
+        double d_val;
+        char *s_val;
+    }attribute;
+} Token;
+
+Token get_next_token();
+
+#endif
