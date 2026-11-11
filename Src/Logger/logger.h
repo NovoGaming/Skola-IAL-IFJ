@@ -80,23 +80,53 @@ void set_verbosity(int verbosity);
 //  char* format: fprintf format zpravy.
 //  ...: argumenty pro fprintf
 //TODO: pridat varovani printf vararg
-void print_message(int level,char* format,...);
+void print_message(int retcode,int level,char* format,...);
 
 
-//Specificke chybove hlasky:
-//print_error_lexer(format,...)		Chyba lexeru
-//print_error_syntax(format,...)	Chyba syntaxe
-//print_error_semantics(format,...)	Chyba semantiky
-//print_error_others(format,...)	Jina Chyba
-#define print_error_lexer(format,...) \
-	print_message(verbosity_errors,"Chyba lexikalni analyzy: " format "\r\n" __VA_OPT__(,) __VA_ARGS__)
-#define print_error_syntax(format,...) \
-	print_message(verbosity_errors,"Chyba syntaxe: " format "\r\n" __VA_OPT__(,) __VA_ARGS__)
-#define print_error_semantics(format,...) \
-	print_message(verbosity_errors,"Chyba semantiky: " format "\r\n" __VA_OPT__(,) __VA_ARGS__)
-#define print_error_others(format,...) \
-	print_message(verbosity_errors,"Chyba : ",format "\r\n" __VA_OPT__(,) __VA_ARGS__)
+//Chybove hlasky:
 
+//Formatovane chybove zpravy - berou format + parametry
+//Chyba 1 - Lexer
+#define error_lexical(format,...) \
+	print_message(1,verbosity_errors,"Chyba lexikalni analyzy: " format "\r\n" __VA_OPT__(,) __VA_ARGS__)
+//Chyba 2 - Syntakticka chyba
+#define error_syntax(format,...) \
+	print_message(2,verbosity_errors,"Chyba syntaxe: " format "\r\n" __VA_OPT__(,) __VA_ARGS__)
+//Chyba 6 - Spatny typ
+#define error_type_mismatch(format,...) \
+	print_message(6,verbosity_errors,"Chyba semantiky: chybny typ ",format "\r\n" __VA_OPT__(,) __VA_ARGS__)
+//Chyba 10 - Ostatni semanticke chyby
+#define error_other(format,...) \
+	print_message(10,verbosity_errors,"Chyba semantiky:",format "\r\n" __VA_OPT__(,) __VA_ARGS__)
+//Chyba 99 - Chyba kompilatoru
+#define error_compilation(format,...) \
+	print_message(99,verbosity_errors,"Chyba kompilatoru: ",format "\r\n" __VA_OPT__(,) __VA_ARGS__)
+
+//Specificke chyby
+
+//Chyba 3 - chybi definice <ceho> <jmeno>	/ 2 char* parametry: 'ceho' a 'jmena'
+#define error_missing_symbol(type,name) \
+	print_message(3,verbosity_errors,"Chyba semantiky: chybi definice %s '%s'\r\n",type,name)
+
+//Chyba 4 - redefinice <ceho> <jmeno>
+#define error_redefined_symbol(type,name) \
+	print_message(4,verbosity_errors,"Chyba semantiky: redefinice %s '%s'\r\n",type,name)
+//Chyba 5 - Spatny pocet parametru
+//	bere parametry 'name', 'need' a 'got'
+#define error_param_count_mismatch(name,need,got) \
+	print_message(5,verbosity_errors,"Chyba semantiky: %s parametru funkce %s: potrebujeme %s, dostali jsme %s\r\n", (need) > (got)? "Nedostatek" : "Prebytek",name,need,got)
+//Chyba 5 - Spatny typ parametru
+//	bere jmeno funkce, jmeno parametru, typ v definici, typ pri pouziti
+#define error_param_type_mismatch(func,name,need,got) \
+	print_message(5,verbosity_errors,"Chyba semantiky: Parametr '%s' funkce %s je typu %s, dostali jsme %s\r\n",func,name,need,got)
+//Chyba 5 - Spatny parametr pro main
+//	bere jmeno funkce, jmeno parametru a typ parametru
+#define error_param_in_main(func,name,type) \
+	print_message(5,verbosity_errors,"Chyba semantiky: Funkce @main '%s' nepodporuje argument %s typu %s\r\n",func,name,type)
+//Chyba 7 - Pokus o prepis nemodifikovatelne promenne
+//	bere jmeno promenne
+#define error_bad_modify(name) \
+	print_message(7,verbosity_errors,"Chyba semantiky: pokus o modifikaci nemodifikovatelne promenne '%s'\r\n",name)
 
 //aliasy
 #define DEBUG_ERROR(...) DEBUG_ERR(__VA_ARGS__)

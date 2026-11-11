@@ -1,5 +1,7 @@
 #include "logger.h"
 
+//Chybovy kod, 0 = nic
+int error_code = 0;
 
 //Vychozi uroven tisku
 #ifdef DEFAULT_VERBOSITY
@@ -26,11 +28,14 @@ const char* message_type[] = {
 
 //Genericka metoda pro tisk zprav.
 //  Zkontroluje uroven vypisu a pripande vytiskne zpravu
-void print_message(int level,char* format,...){
+void print_message(int retcode,int level,char* format,...){
 	const char* str_type = IN_RED("[?????]");	//default state
 	//setup argv
 	va_list vfp_args;
 	va_start(vfp_args,format);
+	//Pokud nedoslo k drivejsi chybe, nastav chybovy kod
+	if(error_code == 0)
+		error_code = retcode;
 
 	//Zkontroluj zda je zprava v rozumnem rozmezi
 		//tzn. mezi 0 a poctu typu ( = velikost pole message_types)
@@ -49,4 +54,8 @@ void print_message(int level,char* format,...){
 		DEBUG_ERROR("Invalid logging level %i on the following format string: \"%s\"\r\n",level,format);
 		va_end(vfp_args);
 	}
+}
+
+int check_errors(){
+	return error_code;
 }
