@@ -465,3 +465,46 @@ Token get_next_token(){
     end.type = TOKEN_EOF;
     return end;
 }
+
+int lexer(TokenStream* stream){
+    if(stream==NULL){
+        fprintf(stderr, "Main předal prázdný ukazatel\n");
+        exit(99);
+    }
+
+    //inicializace streamu
+    if (stream->tokens==NULL) {
+        stream->capacity = 128;
+        stream->length = 0;
+        stream->tokens = malloc(stream->capacity*sizeof(Token));
+        if (stream->tokens==NULL) {
+            fprintf(stderr, "Chyba alokace\n");
+            exit(99);
+        }
+    }
+
+    Token currentToken;
+
+    //while cyklus dookud se neprojdou všechny tokeny
+    do {
+        currentToken = get_next_token();
+
+        //kontrola kapacity a její případné navýšení
+        if (stream->length >= stream->capacity) {
+            stream->capacity *= 2;
+            Token *temp = realloc(stream->tokens, stream->capacity * sizeof(Token));
+            if (temp == NULL) {
+                fprintf(stderr, "Chyba alokace\n");
+                exit(99);
+            }
+            stream->tokens = temp;
+        }
+
+        //uložení tokeknu na daklší místo ve streamu
+        stream->tokens[stream->length]=currentToken;
+        stream->length++;
+
+    }while (currentToken.type!=TOKEN_EOF);
+
+    return 0;
+}
