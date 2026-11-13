@@ -58,14 +58,22 @@ typedef enum {
 }TokenType;
 
 typedef struct{
-    TokenType type;
+    TokenType type; //typ tokenu
     union{
         int i_val;
-        double d_val;
+        double d_val;       //název tokenu (v případě potřeby)
         char *s_val;
     }attribute;
 } Token;
 
+//struktura pro TokenStream
+typedef struct{
+    Token *tokens;
+    int length;
+    int capacity;
+} TokenStream;
+
 Token get_next_token();
+int lexer(TokenStream* stream);
 
 #endif
