@@ -154,18 +154,19 @@ void parse_program(){
 
     //pouze dočasné
     while (current_token.type != TOKEN_EOF) {
-        
-        if (current_token.type == TOKEN_EOL) {
-            advance();
-            
-        } else if (current_token.type == TOKEN_KW_DEF) {
-            parse_function();
-            
-        } else {
-            fprintf(stderr, "Syntakticka chyba 2: Neocekavany token na nejvyssi urovni (%d)\n", current_token.type);
-            error_exit(2);
+        switch (current_token.type) {
+            case TOKEN_EOL:
+                skip_EOL();
+                break;
+
+            case TOKEN_KW_DEF:
+                parse_function();
+                break;
+
+            default:
+                advance();
         }
-    }
+    }  
 }
 
 //Vstupní funkce
