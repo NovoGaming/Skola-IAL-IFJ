@@ -14,11 +14,11 @@ typedef enum {
     TOKEN_KW_VAR,
     TOKEN_KW_WHILE,
 
-//datové typy
-    TOKEN_TYPE_DOUBLE,
-    TOKEN_TYPE_INT,
-    TOKEN_TYPE_STRING,
-    TOKEN_TYPE_UNIT,
+//klíčová slova - datové typy
+    TOKEN_KW_TYPE_DOUBLE,
+    TOKEN_KW_TYPE_INT,
+    TOKEN_KW_TYPE_STRING,
+    TOKEN_KW_TYPE_UNIT,
 
 //Identifikátory
     TOKEN_IDENTIFIER,

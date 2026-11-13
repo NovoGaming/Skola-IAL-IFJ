@@ -10,7 +10,7 @@ static Token current_token;
 void error_exit(int num){
     for (int i = token_index; i < stream_ptr->length; i++) {
 
-        if (stream_ptr->tokens[i].type == TOKEN_IDENTIFIER || stream_ptr->tokens[i].type == TOKEN_TYPE_STRING ) {
+        if (stream_ptr->tokens[i].type == TOKEN_IDENTIFIER || stream_ptr->tokens[i].type == TOKEN_LIT_STRING ) {
             free(stream_ptr->tokens[i].attribute.s_val);
         }
     }
@@ -89,10 +89,10 @@ void parse_params(){
         }
 
         expect(TOKEN_COLON);    //očekáváme :
-        if (current_token.type == TOKEN_TYPE_INT || //za : musí následovat int/string/double/unit
-            current_token.type == TOKEN_TYPE_STRING ||
-            current_token.type == TOKEN_TYPE_DOUBLE||
-            current_token.type == TOKEN_TYPE_UNIT) {
+        if (current_token.type == TOKEN_KW_TYPE_INT || //za : musí následovat int/string/double/unit
+            current_token.type == TOKEN_KW_TYPE_STRING ||
+            current_token.type == TOKEN_KW_TYPE_DOUBLE||
+            current_token.type == TOKEN_KW_TYPE_UNIT) {
                 
                 advance();
 
@@ -131,10 +131,10 @@ void parse_function(){
 
     if (current_token.type == TOKEN_COLON) {    //za závorkou může, ALE NEMUSÍ následovat : a typ funkce
     advance();
-        if (current_token.type == TOKEN_TYPE_INT || 
-            current_token.type == TOKEN_TYPE_STRING ||
-            current_token.type == TOKEN_TYPE_DOUBLE ||
-            current_token.type == TOKEN_TYPE_UNIT) {
+        if (current_token.type == TOKEN_KW_TYPE_INT || 
+            current_token.type == TOKEN_KW_TYPE_STRING ||
+            current_token.type == TOKEN_KW_TYPE_DOUBLE ||
+            current_token.type == TOKEN_KW_TYPE_UNIT) {
             
             advance();
         } else {    //pokud je : musí následovat typ funkce

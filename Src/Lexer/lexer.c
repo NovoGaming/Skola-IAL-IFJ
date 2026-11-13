@@ -64,6 +64,10 @@ TokenType is_token_kw(char* str){
     if (strcmp(str,"var")==0) return TOKEN_KW_VAR;
     if (strcmp(str,"val")==0) return TOKEN_KW_VAL;
     if (strcmp(str,"while")==0) return TOKEN_KW_WHILE;
+    if (strcmp(str,"Int")==0) return TOKEN_KW_TYPE_INT;
+    if (strcmp(str,"String")==0) return TOKEN_KW_TYPE_STRING;
+    if (strcmp(str,"Double")==0) return TOKEN_KW_TYPE_DOUBLE;
+    if (strcmp(str,"UniT")==0) return TOKEN_KW_TYPE_UNIT;
     return TOKEN_IDENTIFIER;
 }
 
@@ -167,7 +171,7 @@ Token get_next_token(){
             if (c=='.' && is_double != 0) { //získáme druhou "." => číslo skončilo
                 ungetc(c, stdin);
                 Token token;
-                token.type = TOKEN_TYPE_DOUBLE;
+                token.type = TOKEN_LIT_DOUBLE;
                 char* end;
                 token.attribute.d_val=strtod(word.str, &end);
                 return token;
@@ -200,14 +204,14 @@ Token get_next_token(){
 
         if (is_double !=0) {
                 Token token;
-                token.type = TOKEN_TYPE_DOUBLE;
+                token.type = TOKEN_LIT_DOUBLE;
                 char* end;
                 token.attribute.d_val=strtod(word.str, &end);
                 return token;
         }
 
         Token token;
-        token.type = TOKEN_TYPE_INT;
+        token.type = TOKEN_LIT_INT;
         token.attribute.i_val = atoi(word.str);
         return token;
 
@@ -224,7 +228,7 @@ Token get_next_token(){
             if (c != '"') {         
                 ungetc(c, stdin);
                 Token token;
-                token.type = TOKEN_TYPE_STRING;
+                token.type = TOKEN_LIT_STRING;
                 token.attribute.s_val=strdup(word.str);
                 return token;
             }
@@ -244,7 +248,7 @@ Token get_next_token(){
 
                     if (quot>2) {   //pokud jsou 3 uvozovky za sebou, string končí
                         Token token;
-                        token.type = TOKEN_TYPE_STRING;
+                        token.type = TOKEN_LIT_STRING;
                         token.attribute.s_val=strdup(word.str);
                         return token;
                     }
@@ -298,7 +302,7 @@ Token get_next_token(){
                 c=fgetc(stdin);
             }
             Token token;
-            token.type = TOKEN_TYPE_STRING;
+            token.type = TOKEN_LIT_STRING;
             token.attribute.s_val=strdup(word.str);
             return token;
         }
