@@ -44,6 +44,19 @@ void expect(TokenType expected){
     }
 }
 
+void expect_identifier(){
+    if (current_token.type==TOKEN_IDENTIFIER) { 
+            free(current_token.attribute.s_val);
+            advance();
+
+        }else {
+            fprintf(stderr, "Neocekavany token:%d (ocekavany:Token_IDENTIFIER)",current_token.type);
+            error_exit(2);
+        }
+
+
+}
+
 //přeskočení EOL tokenů
 void skip_EOL(){
     while (current_token.type==TOKEN_EOL) {
@@ -72,22 +85,14 @@ void parse_prolog(){
 
 }
 
-void parse_params(){
+void parse_params(){ //funkce pro parametry
     if (current_token.type == TOKEN_RBRAC) {
         return;
     }
 
     while (1) {
 
-        if (current_token.type==TOKEN_IDENTIFIER) {
-            free(current_token.attribute.s_val);
-            advance();
-
-        }else {
-            fprintf(stderr, "Neocekavany token:%d (ocekavany:Token_IDENTIFIER)",current_token.type);
-            error_exit(2);
-        }
-
+        expect_identifier();
         expect(TOKEN_COLON);    //očekáváme :
         if (current_token.type == TOKEN_KW_TYPE_INT || //za : musí následovat int/string/double/unit
             current_token.type == TOKEN_KW_TYPE_STRING ||
@@ -112,19 +117,56 @@ void parse_params(){
     }
 }
 
+void parse_expression(){
+
+}
+
+void parse_variable(){
+    advance(); //máme jistotu, že máme val/var, mmůžeme posunout
+    expect_identifier();
+    expect(TOKEN_COLON);
+    if (current_token.type == TOKEN_KW_TYPE_INT || //očekáván datový typ
+        current_token.type == TOKEN_KW_TYPE_STRING ||
+        current_token.type == TOKEN_KW_TYPE_DOUBLE ||
+        current_token.type == TOKEN_KW_TYPE_UNIT) {
+            
+        advance();
+    } else {    
+        fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n", current_token.type);
+        error_exit(2);
+    }
+    expect(TOKEN_OP_ASSIGN);
+    parse_expression();
+    expect(TOKEN_EOL);
+
+}
+
+void parse_block(){     //víceřádkový blok definice funkce
+
+    while (current_token.type!=TOKEN_BLOCK_END) {   //dokud neskončí blok, cykluje se
+        
+        switch (current_token.type) {
+            case TOKEN_EOL:
+                advance();
+                break;
+
+            case TOKEN_KW_VAL:
+            case TOKEN_KW_VAR:
+                parse_variable();
+                break;
+
+            default:
+                fprintf(stderr, "Neocekavany token:%d (ocekavany: Var/Val)",current_token.type);
+                error_exit(2);
+        }
+    }
+}
+
 //funkce pro definice funkce
 void parse_function(){
     expect(TOKEN_KW_DEF); //očekáváme DEF
 
-    if (current_token.type==TOKEN_IDENTIFIER) { //očekáváme ID
-        free(current_token.attribute.s_val);
-        advance();
-
-    }else {
-        fprintf(stderr, "Neocekavany token:%d (ocekavany:Token_IDENTIFIER)",current_token.type);
-        error_exit(2);
-    }
-
+    expect_identifier();
     expect(TOKEN_LBRAC);    //očekáváme (
     parse_params();
     expect(TOKEN_RBRAC);    //očekáváme )
@@ -145,7 +187,15 @@ void parse_function(){
 
     expect(TOKEN_OP_ASSIGN); //očekáváme =
 
+    if (current_token.type == TOKEN_EOL) {
+        advance();
+        expect(TOKEN_BLOCK_START);
+        parse_block();
+        expect(TOKEN_BLOCK_END);
+    }else {
 
+        parse_expression();
+    }
 }
 
 //hlavní funkce
