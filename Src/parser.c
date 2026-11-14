@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "Lexer/lexer.h"
+#include "expression.h"
 
 static TokenStream *stream_ptr = NULL;
 static int token_index;
@@ -39,7 +40,7 @@ void expect(TokenType expected){
         advance();
 
     }else {
-        fprintf(stderr, "Neocekavany token:%d (ocekavany:%d)",current_token.type,expected);
+        fprintf(stderr, "Neocekavany token:%d (ocekavany:%d)\n",current_token.type,expected);
         error_exit(2);
     }
 }
@@ -50,7 +51,7 @@ void expect_identifier(){
             advance();
 
         }else {
-            fprintf(stderr, "Neocekavany token:%d (ocekavany:Token_IDENTIFIER)",current_token.type);
+            fprintf(stderr, "Neocekavany token:%d (ocekavany:Token_IDENTIFIER)\n",current_token.type);
             error_exit(2);
         }
 
@@ -102,7 +103,7 @@ void parse_params(){ //funkce pro parametry
                 advance();
 
         }else {
-            fprintf(stderr, "Neocekavany token:%d (ocekavany:datový typ)",current_token.type);
+            fprintf(stderr, "Neocekavany token:%d (ocekavany:datový typ)\n",current_token.type);
             error_exit(2);
         }
 
@@ -115,10 +116,6 @@ void parse_params(){ //funkce pro parametry
             break; 
         }
     }
-}
-
-void parse_expression(){
-
 }
 
 void parse_variable(){
@@ -136,27 +133,69 @@ void parse_variable(){
         error_exit(2);
     }
     expect(TOKEN_OP_ASSIGN);
-    parse_expression();
+    parse_expression(current_token);
     expect(TOKEN_EOL);
 
 }
 
-void parse_block(){     //víceřádkový blok definice funkce
+//kontrola argumentů funkce
+void parse_call_args() {
+    if (current_token.type == TOKEN_RBRAC) return; //v případě prázdné funkce
+
+    while (1) {
+        parse_expression(current_token);
+        if (current_token.type != TOKEN_COMMA) {
+            break;
+        }
+        advance();
+    }
+}
+
+// Zpracovává příkaz začínající identifikátorem. 
+// Rozlišuje, zda jde o přiřazení (x = 5) nebo volání funkce ( foo() )
+void parse_assignment_or_call(){        
+    expect_identifier();
+    switch (current_token.type) {
+        //větev pro přiřazení do proměnné
+        case TOKEN_OP_ASSIGN:
+            advance();
+            parse_expression(current_token);
+            expect(TOKEN_EOL);
+
+        //větev pro volání funkce
+        case TOKEN_LBRAC:
+            advance();
+            parse_call_args();
+            expect(TOKEN_RBRAC);
+            expect(TOKEN_EOL);
+
+        default:
+            fprintf(stderr, "Neocekavany token:%d (ocekavany: (/=)\n", current_token.type);
+            error_exit(2);
+    }
+}
+
+//víceřádkový blok definice funkce
+void parse_block(){     
 
     while (current_token.type!=TOKEN_BLOCK_END) {   //dokud neskončí blok, cykluje se
         
         switch (current_token.type) {
-            case TOKEN_EOL:
+            case TOKEN_EOL:         //EOL se skippuje
                 advance();
                 break;
 
-            case TOKEN_KW_VAL:
+            case TOKEN_KW_VAL:      //pro tokeny Var/Val se řeší deklarace
             case TOKEN_KW_VAR:
                 parse_variable();
                 break;
 
+            case TOKEN_IDENTIFIER:  //pro tokeny ID se řeší přiřazení/volání funkce
+                parse_assignment_or_call();
+                break;
+
             default:
-                fprintf(stderr, "Neocekavany token:%d (ocekavany: Var/Val)",current_token.type);
+                fprintf(stderr, "Neocekavany token:%d (ocekavany: Prikaz bloku)\n",current_token.type);
                 error_exit(2);
         }
     }
@@ -194,7 +233,7 @@ void parse_function(){
         expect(TOKEN_BLOCK_END);
     }else {
 
-        parse_expression();
+        parse_expression(current_token);
     }
 }
 
@@ -222,7 +261,7 @@ void parse_program(){
 //Vstupní funkce
 int parse(TokenStream *stream){
     if (stream == NULL) {
-        fprintf(stderr, "Parser dostal prázdný ukazatel");
+        fprintf(stderr, "Parser dostal prázdný ukazatel\n");
         error_exit(99);
     }
 
