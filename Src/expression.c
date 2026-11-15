@@ -115,14 +115,125 @@ int precedence_table[7][7] = {
   { REDUCE, SHIFT,  REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE }, // +-
   { REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE }, // */
   { SHIFT,  SHIFT,  ERROR,  SHIFT,  SHIFT,  REDUCE, REDUCE }, // rel
-  { REDUCE, REDUCE, REDUCE, ERROR,  ERROR,  REDUCE, REDUCE }, // id (i)
+  { REDUCE, REDUCE, REDUCE, ERROR,  ERROR,  REDUCE, REDUCE }, // id
   { SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  EQUAL,  ERROR  }, // (
   { REDUCE, REDUCE, REDUCE, ERROR,  ERROR,  REDUCE, REDUCE }, // )
   { SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  ERROR,  ERROR  }  // $
 };
 
+//vloží zarážku nad nejvyšší terminál
+void stack_insert_stop_mark(ExprStack *stack){
+
+    //konrola kapacity
+    if (stack->top_index + 1 >= stack->capacity) {  //pokud je navržená kapaicta, navýší se
+        stack->capacity *= 2;
+        StackItem *temp = realloc(stack->items, stack->capacity * sizeof(StackItem));
+        if (temp == NULL) {
+            fprintf(stderr, "Chyba realokace zasobniku vyrazu\n");
+            exit(99);
+        }
+        stack->items = temp;
+    }
+
+    //najde nejvyšší terminál
+    for (int i = stack->top_index ; i>=0; i--) {
+        if (stack->items[i].type == ITEM_TERMINAL) {
+            for (int new = stack->top_index; new > i; new--) {  //udělá místo na vložení zarážky
+                stack->items[new+1] = stack->items[new];
+            }
+
+            stack->items[i+1].type = ITEM_STOP_MARK;     //vkládá zarážku
+            stack->top_index++;
+            return;
+        }
+    }
+}
+
+//pravidlo pro reduce
+void reduce_rule(ExprStack *stack){
+    StackItem stack_used[3];    //pole s prvky, které jsme "popli"
+    int count = 0;              //počet "popnutých" prvků
+
+    while (1) {
+        StackItem *top_item = expr_stack_top(stack);
+
+        if (top_item->type == ITEM_STOP_MARK) { //pokud je zarážka, končíme
+            expr_stack_pop(stack);
+            break;
+
+        }else if (count >= 3) { //pokud máme už 3 popped bez zarážky = chyba
+            fprintf(stderr, "Syntakticka chyba ve vyrazu (více než 3 prvky).\n");
+                exit(2);
+        
+        }else { //popneme nejvyšší a uložíme
+            stack_used[count] = *expr_stack_top(stack);
+            count++;
+            expr_stack_pop(stack);
+        }
+    }
+
+int valid = 0;
+
+    switch (count) {
+        case 1:
+            if (stack_used[0].type==ITEM_TERMINAL) {
+                switch (stack_used[0].token.type) {
+                    case TOKEN_LIT_DOUBLE:
+                    case TOKEN_LIT_STRING:
+                    case TOKEN_LIT_INT:
+                    case TOKEN_IDENTIFIER:
+                        valid = 1;
+                        break;
+
+                    default:
+                        break;
+                }
+            }
+            break;
+        case 3:
+            if (stack_used[0].type == ITEM_TERMINAL && stack_used[0].token.type == TOKEN_RBRAC &&
+                stack_used[1].type == ITEM_NON_TERMINAL &&
+                stack_used[2].type == ITEM_TERMINAL && stack_used[2].token.type == TOKEN_LBRAC) {
+                    valid = 1;
+            }
+
+            if (stack_used[0].type == ITEM_NON_TERMINAL &&
+                stack_used[2].type == ITEM_NON_TERMINAL &&
+                stack_used[1].type == ITEM_TERMINAL) {
+                    switch (stack_used[1].token.type) {
+                        case TOKEN_EQ:
+                        case TOKEN_NEQ:
+                        case TOKEN_OP_DIV:
+                        case TOKEN_OP_MINUS:
+                        case TOKEN_OP_MUL:
+                        case TOKEN_OP_PLUS:
+                        case TOKEN_LT:
+                        case TOKEN_LTE:
+                        case TOKEN_GT:
+                        case TOKEN_GTE:
+                            valid = 1;
+                            break;
+
+                        default:
+                            break;
+                    }
+            }
+            break;
+
+        default:
+            break;
+    }
+    if (valid == 0) {
+        fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
+        exit(2);
+    }
+
+    Token token = {0};
+    expr_stack_push(stack, ITEM_NON_TERMINAL, token);
+}
+
 // Vstupní bod, který se napojí na tvůj parser.c
-void parse_expression(Token current_token) {
+void parse_expression(Token *current_token) {
     ExprStack stack;
     Token end_token;    //pomocný token pro pushnutí konce zásobníku
     end_token.type = TOKEN_EOL;
@@ -138,7 +249,7 @@ void parse_expression(Token current_token) {
         }
 
         int top_idx = get_op_index(top_terminal->token.type);
-        int input_idx = get_op_index(current_token.type);
+        int input_idx = get_op_index(current_token->type);
 
         if (top_idx == 6 && input_idx == 6) {
             break;
@@ -153,6 +264,7 @@ void parse_expression(Token current_token) {
                 break;
 
             case REDUCE:
+                reduce_rule(&stack);
                 break;
 
             case ERROR:

@@ -28,12 +28,14 @@ void expr_stack_push(ExprStack *s, StackItemType type, Token token);
 void expr_stack_pop(ExprStack *s);
 void expr_stack_free(ExprStack *s);
 
+Token expr_get_next_token();
+
 // Čtecí funkce pro zásobník
 StackItem* expr_stack_top(ExprStack *s);
 StackItem* expr_stack_top_terminal(ExprStack *s);
 
 // Hlavní funkce pro spuštění precedenční analýzy (volá se z parser.c)
-void parse_expression(Token current_token);
+void parse_expression(Token *current_token);
 
 
 

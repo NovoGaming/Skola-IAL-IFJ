@@ -86,6 +86,11 @@ void parse_prolog(){
 
 }
 
+Token expr_get_next_token() {
+    advance();
+    return current_token;
+}
+
 void parse_params(){ //funkce pro parametry
     if (current_token.type == TOKEN_RBRAC) {
         return;
