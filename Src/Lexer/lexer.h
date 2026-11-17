@@ -25,6 +25,7 @@ typedef enum {
     TOKEN_LIT_INT,
     TOKEN_LIT_STRING,
     TOKEN_LIT_DOUBLE,
+    TOKEN_LIT_UNIT,
 
 //Matematické operátory
     TOKEN_OP_ASSIGN,
@@ -47,6 +48,7 @@ typedef enum {
     TOKEN_COLON,    // : (PRO URČENÍ TYPU)
     TOKEN_COMMA,    // ,
     TOKEN_DOT,      // .
+    TOKEN_SEMICOLON,// ;
 
 //řídíci znaky
     TOKEN_EOL,          //KONE ŘÁDKU
@@ -55,6 +57,7 @@ typedef enum {
     TOKEN_BLOCK_START,  //VSTUP DO BLOKU
     TOKEN_BLOCK_END,    //VÝSTUP Z BLOKU
 
+    TOKEN_AT,           //@
 }TokenType;
 
 typedef struct{

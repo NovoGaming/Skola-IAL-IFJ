@@ -67,7 +67,7 @@ TokenType is_token_kw(char* str){
     if (strcmp(str,"Int")==0) return TOKEN_KW_TYPE_INT;
     if (strcmp(str,"String")==0) return TOKEN_KW_TYPE_STRING;
     if (strcmp(str,"Double")==0) return TOKEN_KW_TYPE_DOUBLE;
-    if (strcmp(str,"UniT")==0) return TOKEN_KW_TYPE_UNIT;
+    if (strcmp(str,"Unit")==0) return TOKEN_KW_TYPE_UNIT;
     return TOKEN_IDENTIFIER;
 }
 
@@ -417,6 +417,12 @@ Token get_next_token(){
                 return token;
 
             case '(':
+                c = fgetc(stdin);
+                if (c==')') {
+                    token.type = TOKEN_LIT_UNIT;
+                    return token;
+                }   
+                ungetc(c, stdin);
                 bracket++;
                 token.type = TOKEN_LBRAC;
                 return token;
@@ -438,6 +444,14 @@ Token get_next_token(){
                 token.type = TOKEN_DOT;
                 return token;
             
+            case '@':
+                token.type = TOKEN_AT;
+                return token;
+
+            case ';':
+                token.type = TOKEN_SEMICOLON;
+                return token;
+            
             case '!':
                 c = fgetc(stdin);
                 if (c=='=') {
@@ -448,10 +462,15 @@ Token get_next_token(){
                     exit(1);
 
             case EOF:
+                if (block_top > 0) {
+                    block_top--;
+                    token.type = TOKEN_BLOCK_END;
+                    return token;
+                }
                 token.type = TOKEN_EOF;
                 return token;
             
-                case '\n':
+            case '\n':
                 if (bracket > 0 ) { //pokud jsme v závorce, EOL se nepočítá
                     return get_next_token();
                 }
@@ -459,11 +478,10 @@ Token get_next_token(){
                 token.type = TOKEN_EOL;
                 return token;
             
-                default:
+            default:
                 fprintf(stderr, "Lexikalni chyba 1: Neznamy znak '%c'\n", c);
                 exit(1);
         }
-    
     }
     Token end;
     end.type = TOKEN_EOF;
