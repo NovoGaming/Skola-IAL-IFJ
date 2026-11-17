@@ -197,7 +197,7 @@ void reduce_rule(ExprStack *stack){
                         free(stack_used[0].token.attribute.s_val);
                         valid = 1;
                         break;
-                        
+
                     case TOKEN_LIT_INT:
                     case TOKEN_LIT_DOUBLE:
                         valid = 1;
@@ -212,13 +212,8 @@ void reduce_rule(ExprStack *stack){
         case 2:
             if (stack_used[0].type == ITEM_NON_TERMINAL && stack_used[1].type == ITEM_TERMINAL && stack_used[1].IsUnary == 1) {
                 valid = 1;
-
-            }else if (stack_used[0].token.type == TOKEN_RBRAC && stack_used[1].token.type == TOKEN_LBRAC) {
-                valid = 1;
-
             }
             break;
-
 
         case 3:
             if (stack_used[0].type == ITEM_TERMINAL && stack_used[0].token.type == TOKEN_RBRAC &&

@@ -58,6 +58,20 @@ void expect_identifier(){
 
 }
 
+void expect_statement_end(){
+    if (current_token.type == TOKEN_EOL || current_token.type == TOKEN_SEMICOLON) {
+        advance();
+    
+    }else if (current_token.type == TOKEN_EOF || current_token.type == TOKEN_BLOCK_END) {
+        return;
+        
+    }else {
+        fprintf(stderr, "Neocekavany token:%d (ocekavany:Konec výrazu ';'/EOL)\n",current_token.type);
+        error_exit(2);
+    }
+
+}
+
 //přeskočení EOL tokenů
 void skip_EOL(){
     while (current_token.type==TOKEN_EOL) {
@@ -128,17 +142,26 @@ void parse_call_args() {
     if (current_token.type == TOKEN_RBRAC) return; //v případě prázdné funkce
 
     while (1) {
-        if (current_token.type == TOKEN_LIT_STRING || current_token.type == TOKEN_IDENTIFIER) {
+        if (current_token.type == TOKEN_OP_MINUS || current_token.type == TOKEN_OP_PLUS) {
+            advance();
+            if (current_token.type != TOKEN_LIT_INT && current_token.type != TOKEN_LIT_DOUBLE) {
+                fprintf(stderr, "Chyba 2: Za unarnim znamenkem v argumentu musi byt cislo\n");
+                error_exit(2);
+            }
+            advance();
+        }else if(current_token.type == TOKEN_LIT_STRING || current_token.type == TOKEN_IDENTIFIER){ 
             free(current_token.attribute.s_val);
             advance();
 
-        }else if (current_token.type == TOKEN_LIT_DOUBLE || current_token.type == TOKEN_LIT_INT) {
-            advance();
+            }else if (current_token.type == TOKEN_LIT_DOUBLE || current_token.type == TOKEN_LIT_INT) {
+                advance();
 
-        }else {
-            fprintf(stderr, "Chyba 2: argument obsahuje výraz");
-            error_exit(2);
-        }
+            }else {
+                fprintf(stderr, "Chyba 2: argument obsahuje výraz");
+                error_exit(2);
+            }
+
+            
 
         if (current_token.type != TOKEN_COMMA) {
             break;
@@ -162,7 +185,7 @@ void parse_expression_or_call(){
         parse_expression(&current_token);
     }
 
-    expect(TOKEN_EOL);
+    expect_statement_end();
 
 }
 
@@ -199,7 +222,7 @@ void parse_assignment_or_call(){
         stream_ptr->tokens[token_index].type != TOKEN_LBRAC && 
         stream_ptr->tokens[token_index].type != TOKEN_OP_ASSIGN) {
         parse_expression(&current_token);
-        expect(TOKEN_EOL);
+        expect_statement_end();
 
     }else{
 
@@ -217,7 +240,7 @@ void parse_assignment_or_call(){
                 advance();
                 parse_call_args();
                 expect(TOKEN_RBRAC);
-                expect(TOKEN_EOL);
+                expect_statement_end();
                 break;
 
             default:
@@ -279,10 +302,9 @@ void parse_block(){
 
             case TOKEN_KW_RETURN:
                 advance();
-                if (current_token.type == TOKEN_EOL) {
+                if (current_token.type == TOKEN_EOL || current_token.type == TOKEN_SEMICOLON) {
                     advance();
                     break;
-
                 }else {
                     parse_expression_or_call();
                     break;
@@ -295,7 +317,7 @@ void parse_block(){
             case TOKEN_LIT_DOUBLE:
             case TOKEN_LIT_STRING:
                 parse_expression(&current_token);
-                expect(TOKEN_EOL);
+                expect_statement_end();
                 break;
 
             default:
@@ -332,8 +354,8 @@ void parse_function(){
 
     if (current_token.type == TOKEN_EOL) {
         advance();
-        expect(TOKEN_BLOCK_START);
         skip_EOL();
+        expect(TOKEN_BLOCK_START);
         parse_block();
         expect(TOKEN_BLOCK_END);
 

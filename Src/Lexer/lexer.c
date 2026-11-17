@@ -417,12 +417,6 @@ Token get_next_token(){
                 return token;
 
             case '(':
-                c = fgetc(stdin);
-                if (c==')') {
-                    token.type = TOKEN_LIT_UNIT;
-                    return token;
-                }   
-                ungetc(c, stdin);
                 bracket++;
                 token.type = TOKEN_LBRAC;
                 return token;

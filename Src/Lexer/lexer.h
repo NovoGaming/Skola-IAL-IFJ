@@ -25,7 +25,6 @@ typedef enum {
     TOKEN_LIT_INT,
     TOKEN_LIT_STRING,
     TOKEN_LIT_DOUBLE,
-    TOKEN_LIT_UNIT,
 
 //Matematické operátory
     TOKEN_OP_ASSIGN,
