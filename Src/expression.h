@@ -13,6 +13,7 @@ typedef enum {
 typedef struct {
     StackItemType type;
     Token token;       // Hodnota tokenu (jen pokud je type == ITEM_TERMINAL)
+    int IsUnary;
 } StackItem;
 
 // Dynamický zásobník pro výrazy
@@ -24,7 +25,7 @@ typedef struct {
 
 // Základní funkce pro zásobník
 void expr_stack_init(ExprStack *s);
-void expr_stack_push(ExprStack *s, StackItemType type, Token token);
+void expr_stack_push(ExprStack *s, StackItemType type, Token token, int isUnary);
 void expr_stack_pop(ExprStack *s);
 void expr_stack_free(ExprStack *s);
 
@@ -37,6 +38,6 @@ StackItem* expr_stack_top_terminal(ExprStack *s);
 // Hlavní funkce pro spuštění precedenční analýzy (volá se z parser.c)
 void parse_expression(Token *current_token);
 
-
+void error_exit(int num);
 
 #endif

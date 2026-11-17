@@ -123,70 +123,118 @@ void parse_params(){ //funkce pro parametry
     }
 }
 
-void parse_variable(){
-    advance(); //máme jistotu, že máme val/var, mmůžeme posunout
-    expect_identifier();
-    expect(TOKEN_COLON);
-    if (current_token.type == TOKEN_KW_TYPE_INT || //očekáván datový typ
-        current_token.type == TOKEN_KW_TYPE_STRING ||
-        current_token.type == TOKEN_KW_TYPE_DOUBLE ||
-        current_token.type == TOKEN_KW_TYPE_UNIT) {
-            
-        advance();
-    } else {    
-        fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n", current_token.type);
-        error_exit(2);
-    }
-    expect(TOKEN_OP_ASSIGN);
-    parse_expression(current_token);
-    expect(TOKEN_EOL);
-
-}
-
 //kontrola argumentů funkce
 void parse_call_args() {
     if (current_token.type == TOKEN_RBRAC) return; //v případě prázdné funkce
 
     while (1) {
-        parse_expression(current_token);
+        if (current_token.type == TOKEN_LIT_STRING || current_token.type == TOKEN_IDENTIFIER) {
+            free(current_token.attribute.s_val);
+            advance();
+
+        }else if (current_token.type == TOKEN_LIT_DOUBLE || current_token.type == TOKEN_LIT_INT) {
+            advance();
+
+        }else {
+            fprintf(stderr, "Chyba 2: argument obsahuje výraz");
+            error_exit(2);
+        }
+
         if (current_token.type != TOKEN_COMMA) {
             break;
         }
         advance();
+        if (current_token.type == TOKEN_RBRAC) {
+            break;
+        }
     }
+}
+
+void parse_expression_or_call(){
+    if ((current_token.type == TOKEN_IDENTIFIER) && (token_index < stream_ptr->length) && stream_ptr->tokens[token_index].type == TOKEN_LBRAC){
+        free(current_token.attribute.s_val);
+        advance();
+        expect(TOKEN_LBRAC);
+        parse_call_args();
+        expect(TOKEN_RBRAC);
+
+    }else {
+        parse_expression(&current_token);
+    }
+
+    expect(TOKEN_EOL);
+
+}
+
+void parse_variable(){
+    advance(); //máme jistotu, že máme val/var, mmůžeme posunout
+    expect_identifier();
+
+    if (current_token.type == TOKEN_COLON) {
+        advance();
+        if (current_token.type == TOKEN_KW_TYPE_INT || //očekáván datový typ
+        current_token.type == TOKEN_KW_TYPE_STRING ||
+        current_token.type == TOKEN_KW_TYPE_DOUBLE ||
+        current_token.type == TOKEN_KW_TYPE_UNIT) {
+            
+        advance();
+
+        } else {    
+        fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n", current_token.type);
+        error_exit(2);
+        }
+    }    
+    
+    expect(TOKEN_OP_ASSIGN);
+
+    parse_expression_or_call();
+
 }
 
 // Zpracovává příkaz začínající identifikátorem. 
 // Rozlišuje, zda jde o přiřazení (x = 5) nebo volání funkce ( foo() )
-void parse_assignment_or_call(){        
-    expect_identifier();
-    switch (current_token.type) {
-        //větev pro přiřazení do proměnné
-        case TOKEN_OP_ASSIGN:
-            advance();
-            parse_expression(current_token);
-            expect(TOKEN_EOL);
+void parse_assignment_or_call(){     
+    
+    if (token_index < stream_ptr->length &&
+        stream_ptr->tokens[token_index].type != TOKEN_LBRAC && 
+        stream_ptr->tokens[token_index].type != TOKEN_OP_ASSIGN) {
+        parse_expression(&current_token);
+        expect(TOKEN_EOL);
 
-        //větev pro volání funkce
-        case TOKEN_LBRAC:
-            advance();
-            parse_call_args();
-            expect(TOKEN_RBRAC);
-            expect(TOKEN_EOL);
+    }else{
 
-        default:
-            fprintf(stderr, "Neocekavany token:%d (ocekavany: (/=)\n", current_token.type);
-            error_exit(2);
+        expect_identifier();
+        
+        switch (current_token.type) {
+            //větev pro přiřazení do proměnné
+            case TOKEN_OP_ASSIGN:
+                advance();
+                parse_expression_or_call();
+                break;
+
+            //větev pro volání funkce
+            case TOKEN_LBRAC:
+                advance();
+                parse_call_args();
+                expect(TOKEN_RBRAC);
+                expect(TOKEN_EOL);
+                break;
+
+            default:
+                fprintf(stderr, "Neocekavany token:%d (ocekavany: (/=)\n", current_token.type);
+                error_exit(2);
+        }
     }
 }
 
 //víceřádkový blok definice funkce
 void parse_block(){     
 
-    while (current_token.type!=TOKEN_BLOCK_END) {   //dokud neskončí blok, cykluje se
+    while (current_token.type!=TOKEN_BLOCK_END && current_token.type != TOKEN_EOF) {   //dokud neskončí blok, cykluje se
         
         switch (current_token.type) {
             case TOKEN_EOL:         //EOL se skippuje
+            case TOKEN_SEMICOLON:
                 advance();
                 break;
 
@@ -197,6 +245,57 @@ void parse_block(){
 
             case TOKEN_IDENTIFIER:  //pro tokeny ID se řeší přiřazení/volání funkce
                 parse_assignment_or_call();
+                break;
+
+            case TOKEN_KW_IF:
+                advance();
+                parse_expression(&current_token);
+                expect(TOKEN_KW_THEN);
+                expect(TOKEN_EOL);
+                skip_EOL();
+                expect(TOKEN_BLOCK_START);
+                parse_block();
+
+                expect(TOKEN_BLOCK_END);
+                skip_EOL();
+                expect(TOKEN_KW_ELSE);
+                expect(TOKEN_EOL);
+                skip_EOL();
+                expect(TOKEN_BLOCK_START);
+                parse_block();
+                expect(TOKEN_BLOCK_END);
+                break;
+
+            case TOKEN_KW_WHILE:
+                advance();
+                parse_expression(&current_token);
+                expect(TOKEN_KW_DO);
+                expect(TOKEN_EOL);
+                skip_EOL();
+                expect(TOKEN_BLOCK_START);
+                parse_block();
+                expect(TOKEN_BLOCK_END);
+                break;
+
+            case TOKEN_KW_RETURN:
+                advance();
+                if (current_token.type == TOKEN_EOL) {
+                    advance();
+                    break;
+
+                }else {
+                    parse_expression_or_call();
+                    break;
+                }
+
+            case TOKEN_LBRAC:
+            case TOKEN_OP_MINUS:
+            case TOKEN_OP_PLUS:
+            case TOKEN_LIT_INT:
+            case TOKEN_LIT_DOUBLE:
+            case TOKEN_LIT_STRING:
+                parse_expression(&current_token);
+                expect(TOKEN_EOL);
                 break;
 
             default:
@@ -234,33 +333,56 @@ void parse_function(){
     if (current_token.type == TOKEN_EOL) {
         advance();
         expect(TOKEN_BLOCK_START);
+        skip_EOL();
         parse_block();
         expect(TOKEN_BLOCK_END);
-    }else {
 
-        parse_expression(current_token);
+    }else {
+        parse_expression_or_call();
     }
 }
+
+
 
 //hlavní funkce
 void parse_program(){
     parse_prolog();
 
-    //pouze dočasné
     while (current_token.type != TOKEN_EOF) {
         switch (current_token.type) {
             case TOKEN_EOL:
                 skip_EOL();
                 break;
+            
+            case TOKEN_AT:  //pro @main
+                advance();
+                if (current_token.type == TOKEN_IDENTIFIER && strcmp(current_token.attribute.s_val, "main") == 0) {
+                    free(current_token.attribute.s_val);
+                    advance();
+
+                    skip_EOL();
+                    if (current_token.type == TOKEN_KW_DEF) {
+                        parse_function();
+                    }else {
+                        fprintf(stderr, "Ocekavan 'def' za '@main'\n");
+                        error_exit(2);
+                    }
+
+                }else {
+                    fprintf(stderr, "Syntakticka chyba 2: Ocekavano 'main' za '@'\n");
+                    error_exit(2);
+                }
+                break;
 
             case TOKEN_KW_DEF:
                 parse_function();
                 break;
-
+            
             default:
-                advance();
+                fprintf(stderr, "Syntakticka chyba na nejvyšší úrovni\n");
+                error_exit(2);
         }
-    }  
+    }
 }
 
 //Vstupní funkce
