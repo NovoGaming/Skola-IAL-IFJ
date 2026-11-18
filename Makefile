@@ -1,6 +1,7 @@
 
 build: # TODO
 
+
 debug: CFLAGS += '-DDEBUG'
 debug: build
 
@@ -17,3 +18,9 @@ test_logger: test_logger.o logger.o
 
 clean:
 	rm test_logger logger.o test_logger.o
+
+SOURCES = Src/Logger/logger.c
+
+tidy:
+	clang-format -i --style=LLVM $(SOURCES)
+	clang-tidy $(SOURCES)
