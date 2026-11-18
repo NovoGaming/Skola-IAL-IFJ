@@ -1,39 +1,48 @@
 
-# Seznam objektu, ktere se behem sestavy prekladace pouziji
-OBJECTS=Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o
+# VYSTUPNI VERZE
 
-# Seznam zdrojovych souboru, ktere se maji prohnat clang-format
-SOURCES = Src/Logger/logger.c Tests/test_logger.c Src/Logger/logger.h 
+VYSTUP_OBJ = logger.o lexer.o semantic.o AST.o codeGen.o
+
+STRUKT_OBJ = Src/Logger/logger.o Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o Tests/test_logger.o
+STRUKT_SRC = Src/Logger/logger.c Tests/test_logger.c Src/Logger/logger.h 
+
+build: OBJECTS=$(VYSTUP_OBJ)
+build: construct
+
+
+# STRUKTUROVANA VERZE
+build-check: OBJECTS=$(STRUKT_OBJ)
+build-check: SOURCES=$(STRUKT_SRC)
+build-check: check debug
+
+# SPOLECNE
+construct: $(OBJECTS) Src/Main.o
+	$(CC) $(CFLAGS) $^ -o compiler
 
 # Seznam testu (makefile target, ne soubory!)
 TESTS = test_logger
-
-CC=gcc
-
-build: $(OBJECTS) Src/Main.o
-	$(CC) $(CFLAGS) $^ -o compiler
-
-build-check: check build
 
 check:
 	clang-format -i --style=LLVM $(SOURCES)
 	clang-tidy $(SOURCES)
 
-debug: CFLAGS += '-DDEBUG'
-debug: build
+debug: CFLAGS += '-DDEBUG' '-g'
+debug: construct
 
-test: CFLAGS += '-DDEBUG'
+test: CFLAGS += '-DDEBUG' '-g'
+test: build-check
+
 test: $(TESTS)
-	./test/test_logger
+	./test_logger
 
-test_logger: test_logger.o logger.o
+test_logger: Src/Logger/logger.o Tests/test_logger.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 %.o: %.c
 	$(CC) $(CFLAGS) $^ -c -o $@
 
 
+CLEANUP=$(VYSTUP_OBJ)
+CLEANUP += $(STRUKT_OBJ)
 clean:
-	rm $(OBJECTS) $(TESTS) compiler Src/Main.o
-
-
+	rm $(CLEANUP) compiler Src/Main.o test_logger Tests/test_logger.o
