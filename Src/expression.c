@@ -213,6 +213,10 @@ void reduce_rule(ExprStack *stack){
             if (stack_used[0].type == ITEM_NON_TERMINAL && stack_used[1].type == ITEM_TERMINAL && stack_used[1].IsUnary == 1) {
                 valid = 1;
             }
+            if (stack_used[0].token.type == TOKEN_RBRAC &&
+                stack_used[1].token.type == TOKEN_LBRAC) {
+                valid = 1;
+            }
             break;
 
         case 3:
@@ -285,12 +289,16 @@ void parse_expression(Token *current_token) {
         
         int input_idx;
 
+        StackItem *last = expr_stack_top(&stack);
+        int after_operand = last->type == ITEM_NON_TERMINAL ||
+            (last->type == ITEM_TERMINAL &&
+             (get_op_index(last->token.type) == 5 || get_op_index(last->token.type) == 7));
+
         if (bracket == 0 && current_token->type == TOKEN_RBRAC) {
             input_idx = 8;
 
-        }else if ((current_token->type == TOKEN_OP_MINUS || current_token->type == TOKEN_OP_PLUS)&& expr_stack_top(&stack)->type != ITEM_NON_TERMINAL) {
+        }else if ((current_token->type == TOKEN_OP_MINUS || current_token->type == TOKEN_OP_PLUS) && !after_operand) {
             input_idx = 0;
-            
 
         }else{
             input_idx = get_op_index(current_token->type);

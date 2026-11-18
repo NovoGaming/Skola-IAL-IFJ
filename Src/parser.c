@@ -139,7 +139,9 @@ void parse_params(){ //funkce pro parametry
 
 //kontrola argumentů funkce
 void parse_call_args() {
-    if (current_token.type == TOKEN_RBRAC) return; //v případě prázdné funkce
+    if (current_token.type == TOKEN_RBRAC){ //v případě prázdné funkce
+        return; 
+    }
 
     while (1) {
         if (current_token.type == TOKEN_OP_MINUS || current_token.type == TOKEN_OP_PLUS) {
@@ -153,13 +155,17 @@ void parse_call_args() {
             free(current_token.attribute.s_val);
             advance();
 
-            }else if (current_token.type == TOKEN_LIT_DOUBLE || current_token.type == TOKEN_LIT_INT) {
-                advance();
+        }else if (current_token.type == TOKEN_LIT_DOUBLE || current_token.type == TOKEN_LIT_INT) {
+            advance();
 
-            }else {
+        }else if (current_token.type == TOKEN_LBRAC) {
+            advance();
+            expect(TOKEN_RBRAC);
+            
+        }else {
                 fprintf(stderr, "Chyba 2: argument obsahuje výraz");
                 error_exit(2);
-            }
+        }
 
             
 
