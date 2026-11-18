@@ -193,6 +193,18 @@ Token get_next_token(){
 
             if (c=='.') {   //první tečka => změna na double
                 is_double++;
+                c = fgetc(stdin);
+                if (!isdigit(c)) {
+                    ungetc(c, stdin);
+                    c = '.';
+                    ungetc(c, stdin);
+                    Token token;
+                    token.type = TOKEN_LIT_INT;
+                    token.attribute.i_val = atoi(word.str);
+                    return token;
+                }
+                ungetc(c, stdin);
+                c = '.';
             }
 
             if (c=='e' || c=='E') {
