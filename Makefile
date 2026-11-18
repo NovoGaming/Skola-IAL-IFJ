@@ -19,7 +19,7 @@ test_logger: test_logger.o logger.o
 clean:
 	rm test_logger logger.o test_logger.o
 
-SOURCES = Src/Logger/logger.c
+SOURCES = Src/Logger/logger.c Tests/test_logger.c
 
 tidy:
 	clang-format -i --style=LLVM $(SOURCES)
