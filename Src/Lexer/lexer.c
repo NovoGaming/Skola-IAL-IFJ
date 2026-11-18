@@ -82,6 +82,8 @@ Token get_next_token(){
     static int block_top = 0;       //úroven nejvyššího odsazení (bloku) 
     static int space_count = 0;     //počet mezer při odsazení
 
+    int is_double = 0; 
+
    if (start_of_line > 0 && bracket == 0) {     //kontrola odsazení
         
         if (start_of_line == 1) {       
@@ -157,9 +159,21 @@ Token get_next_token(){
         }
         return token;
         
+    }   
     //čtení čísla
-    }else if (isdigit(c)) {         
-        int is_double = 0; 
+    else if (isdigit(c) || c == '.') {   
+        
+        if (c == '.') {
+            c = fgetc(stdin);
+            if (isdigit(c)==0) {
+                ungetc(c, stdin);
+                Token token;
+                token.type = TOKEN_DOT;
+                return token;
+            }
+            ungetc(c, stdin);
+            c = '.';
+        }
 
         while (isdigit(c) || c =='.' || c=='_' || c=='e' || c=='E') {
             
@@ -200,7 +214,8 @@ Token get_next_token(){
 
             string_add_character(&word, c);
             c=fgetc(stdin);
-        }ungetc(c, stdin);
+        }
+        ungetc(c, stdin);
 
         if (is_double !=0) {
                 Token token;
@@ -214,6 +229,7 @@ Token get_next_token(){
         token.type = TOKEN_LIT_INT;
         token.attribute.i_val = atoi(word.str);
         return token;
+        
 
 
     //čtení stringů
@@ -432,10 +448,6 @@ Token get_next_token(){
             
             case ',':
                 token.type = TOKEN_COMMA;
-                return token;
-            
-            case '.':
-                token.type = TOKEN_DOT;
                 return token;
             
             case '@':
