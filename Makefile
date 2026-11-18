@@ -1,19 +1,31 @@
+CC = gcc
 
-build: # TODO
+CFLAGS = -Wall -Wextra -std=c11
+CPPFLAGS = -ISrc/Logger
+LDFLAGS =
 
-debug: CFLAGS += '-DDEBUG'
+TEST = Tests/test_logger
+
+.PHONY: build debug test clean
+
+build:
+	@echo "Build target not configured yet"
+
+debug: CFLAGS += -DDEBUG
 debug: build
 
-test: CFLAGS += '-DDEBUG'
-test: test_logger
-	./test/test_logger
+test: CFLAGS += -DDEBUG
+test: $(TEST)
+	./$(TEST)
 
-test_logger: test_logger.o logger.o
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+$(TEST): Tests/test_logger.o Src/Logger/logger.o
+	$(CC) $(LDFLAGS) $^ -o $@
 
-%.o: %.c
-	$(CC) $(CFLAGS) $^ -c -o $@
+Tests/%.o: Tests/%.c Src/Logger/logger.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
+Src/Logger/%.o: Src/Logger/%.c Src/Logger/logger.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm test_logger logger.o test_logger.o
+	rm -f $(TEST) Tests/*.o Src/Logger/*.o

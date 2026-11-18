@@ -40,9 +40,9 @@
 #define	DEBUG_INFO(format,...) \
 	DEBUG_GENERIC(IN_BLUE("INFO "), format "\r\n" __VA_OPT__(,) __VA_ARGS__)
 #define	DEBUG_WARN(format,...) \
-	DEBUG_GENERIC(IN_YELLOW("WARN "), format "\r\n" __VA_OPT__(,) __VA_ARGS__) 
+	DEBUG_GENERIC(IN_YELLOW("WARN "), format "\r\n" __VA_OPT__(,) __VA_ARGS__)
 #define	DEBUG_ERR(format,...) \
-	DEBUG_GENERIC(IN_RED("ERROR"), format "\r\n" __VA_OPT__(,) __VA_ARGS__) 
+	DEBUG_GENERIC(IN_RED("ERROR"), format "\r\n" __VA_OPT__(,) __VA_ARGS__)
 #else
 
 //Vypnute - zahod makro
