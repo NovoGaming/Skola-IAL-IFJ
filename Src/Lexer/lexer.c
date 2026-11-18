@@ -1,3 +1,7 @@
+/**
+ * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
+ * Autor:   Samuel Zubák (xzubaks00)
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +15,9 @@ typedef struct{
     int capacity;
 }DynamicString;
 
-//vytvoření stringu
+//Inicializuje dynamický řetězec s počáteční kapacitou 4 bajty.
+//Příjmá ukazatel na strukturu DynamicString.
+//Vrací 0 při úspěchu, -1 naopak
 int string_init(DynamicString *s){
     s->str = malloc(4);
     if(s->str == 0)
@@ -22,6 +28,8 @@ int string_init(DynamicString *s){
 }
 
 //Resetování stringu
+//Příjmá ukazatel na strukturu DynamicString.
+//Vrací 0 při úspěchu, při neúspěchu ukončí program s kódem 99.
 int string_reset(DynamicString *s){
     if (s->str == NULL) {       //pokud ještě není vytvořen => vytvoření
         if (string_init(s)!=0) {
@@ -34,7 +42,12 @@ int string_reset(DynamicString *s){
     return 0;
 }
 
-//přidání znaku do stringu
+/**
+ * Připojí jeden znak na konec dynamického řetězce a při potřebě zdvojnásobí kapacitu.
+ * Příjmá s -> Ukazatel na cílový DynamicString.
+ * Příjmá c -> Přidávaný znak.
+ * Vrací 0 při úspěchu, -1 při selhání realokace paměti.
+ */
 int string_add_character(DynamicString *s, char c){
     if(s->capacity <= s->length+1){  //kontrola dostatečné kapacity
         s->capacity = s->capacity*2;    //zvětšní kapacity v případě nedostatku
@@ -53,6 +66,8 @@ int string_add_character(DynamicString *s, char c){
 }
 
 //funkce kontrolující zda se jedná o keyword
+//Příjmá string s textem načteného slova
+//Vrací odpovídající TokenType
 TokenType is_token_kw(char* str){   
     if (strcmp(str,"def")==0) return TOKEN_KW_DEF;
     if (strcmp(str,"do")==0) return TOKEN_KW_DO;
@@ -71,6 +86,8 @@ TokenType is_token_kw(char* str){
     return TOKEN_IDENTIFIER;
 }
 
+//Hlavní funkce
+//Vrací token, v případě chyby exit(1)
 Token get_next_token(){
     static DynamicString word = {NULL, 0, 0};
     string_reset(&word);
@@ -82,9 +99,10 @@ Token get_next_token(){
     static int block_top = 0;       //úroven nejvyššího odsazení (bloku) 
     static int space_count = 0;     //počet mezer při odsazení
 
-    int is_double = 0; 
+    int is_double = 0;              //pro ukončení double číslá
 
-   if (start_of_line > 0 && bracket == 0) {     //kontrola odsazení
+    // 1. Zpracování odsazení na začátku řádku mimo závork
+    if (start_of_line > 0 && bracket == 0) {
         
         if (start_of_line == 1) {       
             space_count = 0;        //zjišění počtu mezer
@@ -98,7 +116,8 @@ Token get_next_token(){
                 exit(1);
             }
 
-            if (c != '\n' && c != EOF && c != '/') {    //prázdné řádky a komentáře se ignorují
+            //prázdné řádky a komentáře se ignorují
+            if (c != '\n' && c != EOF && c != '/') {
 
                 //Kontrola zda není odazení jiné než máme uložené
                 if (space_count < block_stack[block_top]) {
@@ -111,7 +130,7 @@ Token get_next_token(){
                         exit(1);
                     }
                 }
-                start_of_line = 2;      //... = 2 => generování odsazení
+                start_of_line = 2;      //Přechod do fáze generování tokenů odsazení
             }
         }
 
@@ -145,7 +164,7 @@ Token get_next_token(){
         }
     }
 
-    //část pro slovní tokeny (keywords a identifikátor)
+    // 2. Identifikátory a klíčová slova
     if (isalpha(c) || c == '_') {
         
         while (isalnum(c) || c == '_') {
@@ -158,11 +177,13 @@ Token get_next_token(){
             token.attribute.s_val=strdup(word.str);
         }
         return token;
-        
     }   
-    //čtení čísla
-    else if (isdigit(c) || c == '.') {   
 
+    // 3. Celočíselné a desetinné literály (případně samostatná tečka)
+    else if (isdigit(c) || c == '.') {   
+        int E_char = 0;     // Zda již číslo obsahuje exponent 'e'/'E'
+
+        // Rozlišení mezi operátorem '.' a desetinným číslem začínajícím tečkou (např. '.5')
         if (c == '.') {
             c = fgetc(stdin);
             if (isdigit(c)==0) {
@@ -175,6 +196,7 @@ Token get_next_token(){
             c = '.';
         }
 
+        // Nenulové číslo nesmí začínat úvodní nulou
         if (c == '0') {
             c = fgetc(stdin);
             if (isdigit(c) || c == '_') {
@@ -182,15 +204,17 @@ Token get_next_token(){
                 exit(1);
             }
             ungetc(c, stdin);
+            c = '0';
         }
 
         while (isdigit(c) || c =='.' || c=='_' || c=='e' || c=='E' || c=='d' || c=='D') {      
 
-            switch (c) {    //číslo může obsahovat "_", ale v tokenu se nepromítne
+            switch (c) {
 
+                // Oddělovač číslic '_' se do výsledné hodnoty neukládá
                 case '_':
                     c = fgetc(stdin);
-                    if (!isdigit(c) && c != '_') {
+                    if (!isdigit(c) && c != '_') {  //za '_' musí následovat číslo nebo další '_'
                         fprintf(stderr,"Lexikální chyba 1: Za '_' v číslé nenásleduje číslo ani '_' \n");   
                         exit(1);
                     }
@@ -209,7 +233,7 @@ Token get_next_token(){
                         is_double++;    //první tečka => změna na double
                         c = fgetc(stdin);
                         
-                        if (!isdigit(c)) {
+                        if (!isdigit(c)) {  //kontrola zda za '.' následuje číslice
                             ungetc(c, stdin);
                             c = '.';
                             ungetc(c, stdin);
@@ -226,37 +250,42 @@ Token get_next_token(){
 
                 case 'e':
                 case 'E':
-                    is_double = 1;
-                    string_add_character(&word, c);
-                    c=fgetc(stdin);
 
-                    if (c=='+' || c=='-') {
+                    if (E_char == 0){   //číslo může obsahovat jen jedno E/e
+                        E_char++;
+                        is_double = 1;
                         string_add_character(&word, c);
                         c=fgetc(stdin);
-                    }
 
-                    if (!isdigit(c)) {  //za "E/e" musí náalsedovat číslo
-                        fprintf(stderr,"Lexikální chyba 1:nepllatný exponent \n");   
+                        //za E/e může nasledovat +/-
+                        if (c=='+' || c=='-') {
+                            string_add_character(&word, c);
+                            c=fgetc(stdin);
+                        }
+
+                        //za "E/e" musí náalsedovat číslo
+                        if (!isdigit(c)) {  
+                            fprintf(stderr,"Lexikální chyba 1: Nepllatný exponent \n");   
+                            exit(1);
+                        }
+                        string_add_character(&word, c);
+                        c = fgetc(stdin);
+                        continue;
+
+                    }else {
+                       fprintf(stderr,"Lexikální chyba 1:Více než 1 'E/e' v čísle \n");   
                         exit(1);
                     }
-                    string_add_character(&word, c);
-                    c = fgetc(stdin);
-                    continue;
 
+                // Nepovinná přípona 'd'/'D' pro typ Double (číslo tim automaticky končí)
                 case 'D':
                 case 'd':
                     string_add_character(&word, c);
-                    c=fgetc(stdin);
-                    if (is_double !=0) {
-                        Token token;
-                        token.type = TOKEN_LIT_DOUBLE;
-                        char* end;
-                        token.attribute.d_val=strtod(word.str, &end);
-                        return token;
-                    }
+
                     Token token;
-                    token.type = TOKEN_LIT_INT;
-                    token.attribute.i_val = atoi(word.str);
+                    token.type = TOKEN_LIT_DOUBLE;
+                    char* end;
+                    token.attribute.d_val=strtod(word.str, &end);
                     return token;
                 
                 default:
@@ -266,6 +295,7 @@ Token get_next_token(){
         }
         ungetc(c, stdin);
 
+        //Rozhodnutí zda se jedná o double nebo int
         if (is_double !=0) {
                 Token token;
                 token.type = TOKEN_LIT_DOUBLE;
@@ -281,7 +311,7 @@ Token get_next_token(){
         
 
 
-    //čtení stringů
+    //4. Čtení stringů
     }else if (c == '"') {           
 
         c = fgetc(stdin);
@@ -289,7 +319,7 @@ Token get_next_token(){
         if (c == '"') {             
             c = fgetc(stdin);
 
-            //větev pro prázdný string
+            //větev pro prázdný string ""
             if (c != '"') {         
                 ungetc(c, stdin);
                 Token token;
@@ -298,10 +328,10 @@ Token get_next_token(){
                 return token;
             }
 
+            // Víceřádkový řetězec """..."""
             c = fgetc(stdin);
-            int quot=0; //počet uvozovek
-
-            //větev pro víceřádkový string            
+            int quot=0; //počet po sobě jdoucích uvozovek (3 po sobě ukončují)
+           
             while (1) {
                 if (c == EOF) {
                 fprintf(stderr, "Lexikalni chyba 1: Neukonceny vicekradkovy string\n");
@@ -319,7 +349,8 @@ Token get_next_token(){
                     }
 
                 }else {
-                    for (int i = 0; i<quot; i++) {  //vypíše uvozovky, pokud nejsou 3 za sebou
+                    //vypíše uvozovky, pokud nejsou 3 za sebou a resetuje počítadlo
+                    for (int i = 0; i<quot; i++) {  
                         string_add_character(&word, '"');
                     }
 
@@ -337,9 +368,9 @@ Token get_next_token(){
                     fprintf(stderr, "Lexikální chyba 1: Jednořádkový string obsahuje EOL/EOF\n");
                     exit(1);
                 }
+                //podporují se určité escape sekvence
                 if (c=='\\') {
                     c=fgetc(stdin);
-                    //switch pro podporované escape sekvence
                     switch (c) {    
                         case '\\':
                             string_add_character(&word, '\\');
@@ -374,7 +405,9 @@ Token get_next_token(){
 
 
 
-    }else {                         //speciální znaky
+    }
+    //speciální znaky
+    else {                       
         Token token;
         //swicth pro všechny podporované speciální znaky
         switch (c) {
@@ -403,8 +436,8 @@ Token get_next_token(){
 
             case '/':   //case kde se řeší komentáře
                 c = fgetc(stdin);
-                int star = 0;   //počítadlo "otevření" komentáře
-                int new_line = 0;
+                int star = 0;       //počítadlo "otevření" komentáře
+                int new_line = 0;   // Počet znaků '\n' uvnitř blokového komentáře
 
                 //jendořádkový komentář
                 if (c=='/') {   
@@ -422,6 +455,7 @@ Token get_next_token(){
                         
                         //switch pro zjištění konce komentáře
                         switch (c) {
+                            //hledání /*
                             case '/':
                                 c = fgetc(stdin);
                                 if (c=='*') {
@@ -431,6 +465,7 @@ Token get_next_token(){
                                 }
                                 break;
 
+                            //hledání */
                             case '*':
                                 c = fgetc(stdin);
                                 if (c=='/') {
@@ -450,7 +485,8 @@ Token get_next_token(){
                         }
                     }
 
-                    if (new_line > 0 && bracket == 0) { //pokud komentář obsahuje \n, chová se jako EOL
+                    //pokud komentář obsahuje \n, chová se jako EOL
+                    if (new_line > 0 && bracket == 0) { 
                         start_of_line = 1;
                         token.type = TOKEN_EOL;
                         return token;
@@ -516,6 +552,7 @@ Token get_next_token(){
                     fprintf(stderr, "Lexikální chyba 1:Neplatný znak\n");
                     exit(1);
 
+            // Před koncem souboru uzavřeme všechny otevřené odsazené bloky
             case EOF:
                 if (block_top > 0) {
                     block_top--;
@@ -526,7 +563,8 @@ Token get_next_token(){
                 return token;
             
             case '\n':
-                if (bracket > 0 ) { //pokud jsme v závorce, EOL se nepočítá
+                //pokud jsme v závorce, EOL se nepočítá
+                if (bracket > 0 ) { 
                     return get_next_token();
                 }
                 start_of_line = 1;
@@ -543,13 +581,19 @@ Token get_next_token(){
     return end;
 }
 
+
+/* 
+* Načte všechny tokeny ze vstupu do TokenStream
+* Paremetr stream -> Ukazatel na strukturu TokenStream pro uložení tokenů.
+* Vrací 0 při úspěšné lexikální analýze, při interní chybě volá exit(99).
+*/
 int lexer(TokenStream* stream){
     if(stream==NULL){
         fprintf(stderr, "Main předal prázdný ukazatel\n");
         exit(99);
     }
 
-    //inicializace streamu
+    //inicializace streamu při prvníím použití
     if (stream->tokens==NULL) {
         stream->capacity = 128;
         stream->length = 0;
@@ -562,7 +606,7 @@ int lexer(TokenStream* stream){
 
     Token currentToken;
 
-    //while cyklus dookud se neprojdou všechny tokeny
+    //while cyklus dookud se neprojdou všechny tokeny (Do cyklu EOF)
     do {
         currentToken = get_next_token();
 

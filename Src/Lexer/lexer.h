@@ -1,3 +1,7 @@
+/**
+ * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
+ * Autor:   Samuel Zubák (xzubaks00)
+ */
 #ifndef SCANNER_H
 #define SCANNER_H
 
@@ -59,23 +63,26 @@ typedef enum {
     TOKEN_AT,           //@
 }TokenType;
 
-typedef struct{
-    TokenType type; //typ tokenu
-    union{
-        int i_val;
-        double d_val;       //název tokenu (v případě potřeby)
-        char *s_val;
-    }attribute;
+typedef struct {
+    TokenType type; // Typ tokenu
+    union {
+        int i_val;    // Hodnota celočíselného literálu (TOKEN_LIT_INT)
+        double d_val; // Hodnota desetinného literálu (TOKEN_LIT_DOUBLE)
+        char *s_val;  // Dynamický řetězec (TOKEN_IDENTIFIER, TOKEN_LIT_STRING)
+    } attribute;
 } Token;
 
-//struktura pro TokenStream
-typedef struct{
-    Token *tokens;
-    int length;
-    int capacity;
+//struktura pro TokenStream, který se předává parseru
+typedef struct {
+    Token *tokens; // Ukazatel na pole tokenů
+    int length;    // Aktuální počet uložených tokenů
+    int capacity;  // Alokovaná kapacita pole
 } TokenStream;
 
+//Načte a vrací následující token ze vstupu
 Token get_next_token();
+
+//Opakovaně volá get_next_token dokud nenarazí na TOKEN_EOF
 int lexer(TokenStream* stream);
 
 #endif
