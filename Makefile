@@ -1,7 +1,7 @@
 
 # VYSTUPNI VERZE
 
-VYSTUP_OBJ = logger.o lexer.o semantic.o AST.o codeGen.o
+VYSTUP_OBJ = src/logger.o src/lexer.o src/semantic.o src/AST.o src/codeGen.o
 
 STRUKT_OBJ = Src/Logger/logger.o Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o Tests/test_logger.o
 STRUKT_SRC = Src/Logger/logger.c Tests/test_logger.c Src/Logger/logger.h 
