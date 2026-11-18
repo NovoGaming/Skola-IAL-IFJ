@@ -1,12 +1,29 @@
 
-build: # TODO
+# Seznam objektu, ktere se behem sestavy prekladace pouziji
+OBJECTS=Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o
 
+# Seznam zdrojovych souboru, ktere se maji prohnat clang-format
+SOURCES = Src/Logger/logger.c Tests/test_logger.c Src/Logger/logger.h 
+
+# Seznam testu (makefile target, ne soubory!)
+TESTS = test_logger
+
+CC=gcc
+
+build: $(OBJECTS) Src/Main.o
+	$(CC) $(CFLAGS) $^ -o compiler
+
+build-check: check build
+
+check:
+	clang-format -i --style=LLVM $(SOURCES)
+	clang-tidy $(SOURCES)
 
 debug: CFLAGS += '-DDEBUG'
 debug: build
 
 test: CFLAGS += '-DDEBUG'
-test: test_logger
+test: $(TESTS)
 	./test/test_logger
 
 test_logger: test_logger.o logger.o
@@ -17,10 +34,6 @@ test_logger: test_logger.o logger.o
 
 
 clean:
-	rm test_logger logger.o test_logger.o
+	rm $(OBJECTS) $(TESTS) compiler Src/Main.o
 
-SOURCES = Src/Logger/logger.c Tests/test_logger.c
 
-tidy:
-	clang-format -i --style=LLVM $(SOURCES)
-	clang-tidy $(SOURCES)

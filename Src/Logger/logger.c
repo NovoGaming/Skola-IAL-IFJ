@@ -25,7 +25,6 @@ const char *message_type[] = {IN_RED("ERROR"), IN_YELLOW("WARN "),
 // Genericka metoda pro tisk zprav.
 //   Zkontroluje uroven vypisu a pripande vytiskne zpravu
 void print_message(int retcode, int level, char *format, ...) {
-  const char *str_type = IN_RED("[?????]"); // default state
   // setup argv
   va_list vfp_args;
   va_start(vfp_args, format);
