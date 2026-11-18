@@ -213,8 +213,8 @@ void reduce_rule(ExprStack *stack){
             if (stack_used[0].type == ITEM_NON_TERMINAL && stack_used[1].type == ITEM_TERMINAL && stack_used[1].IsUnary == 1) {
                 valid = 1;
             }
-            if (stack_used[0].token.type == TOKEN_RBRAC &&
-                stack_used[1].token.type == TOKEN_LBRAC) {
+            if (stack_used[0].type == ITEM_TERMINAL && stack_used[0].token.type == TOKEN_RBRAC &&
+                stack_used[1].type == ITEM_TERMINAL && stack_used[1].token.type == TOKEN_LBRAC) {
                 valid = 1;
             }
             break;
