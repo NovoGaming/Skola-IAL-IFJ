@@ -162,7 +162,7 @@ Token get_next_token(){
     }   
     //čtení čísla
     else if (isdigit(c) || c == '.') {   
-        
+
         if (c == '.') {
             c = fgetc(stdin);
             if (isdigit(c)==0) {
@@ -175,57 +175,94 @@ Token get_next_token(){
             c = '.';
         }
 
-        while (isdigit(c) || c =='.' || c=='_' || c=='e' || c=='E') {
-            
-            if (c=='_') {   //číslo může obsahovat "_", ale v tokenu se nepromítne
-                c = fgetc(stdin);
-                continue;
+        if (c == '0') {
+            c = fgetc(stdin);
+            if (isdigit(c) || c == '_') {
+                fprintf(stderr,"Lexikální chyba 1: 0 na začátku nenulového čísla  \n");   
+                exit(1);
             }
+            ungetc(c, stdin);
+        }
 
-            if (c=='.' && is_double != 0) { //získáme druhou "." => číslo skončilo
-                ungetc(c, stdin);
-                Token token;
-                token.type = TOKEN_LIT_DOUBLE;
-                char* end;
-                token.attribute.d_val=strtod(word.str, &end);
-                return token;
-            }
+        while (isdigit(c) || c =='.' || c=='_' || c=='e' || c=='E' || c=='d' || c=='D') {      
 
-            if (c=='.') {   //první tečka => změna na double
-                is_double++;
-                c = fgetc(stdin);
-                if (!isdigit(c)) {
-                    ungetc(c, stdin);
-                    c = '.';
-                    ungetc(c, stdin);
+            switch (c) {    //číslo může obsahovat "_", ale v tokenu se nepromítne
+
+                case '_':
+                    c = fgetc(stdin);
+                    if (!isdigit(c) && c != '_') {
+                        fprintf(stderr,"Lexikální chyba 1: Za '_' v číslé nenásleduje číslo ani '_' \n");   
+                        exit(1);
+                    }
+                    continue;
+                
+                case '.':
+                    if (is_double != 0) {   //získáme druhou "." => číslo skončilo
+                        ungetc(c, stdin);
+                        Token token;
+                        token.type = TOKEN_LIT_DOUBLE;
+                        char* end;
+                        token.attribute.d_val=strtod(word.str, &end);
+                        return token;
+
+                    }else {
+                        is_double++;    //první tečka => změna na double
+                        c = fgetc(stdin);
+                        
+                        if (!isdigit(c)) {
+                            ungetc(c, stdin);
+                            c = '.';
+                            ungetc(c, stdin);
+                            Token token;
+                            token.type = TOKEN_LIT_INT;
+                            token.attribute.i_val = atoi(word.str);
+                            return token;
+                        }
+                        string_add_character(&word, '.');
+                        continue;
+                    }
+                    break;
+                    
+
+                case 'e':
+                case 'E':
+                    is_double = 1;
+                    string_add_character(&word, c);
+                    c=fgetc(stdin);
+
+                    if (c=='+' || c=='-') {
+                        string_add_character(&word, c);
+                        c=fgetc(stdin);
+                    }
+
+                    if (!isdigit(c)) {  //za "E/e" musí náalsedovat číslo
+                        fprintf(stderr,"Lexikální chyba 1:nepllatný exponent \n");   
+                        exit(1);
+                    }
+                    string_add_character(&word, c);
+                    c = fgetc(stdin);
+                    continue;
+
+                case 'D':
+                case 'd':
+                    string_add_character(&word, c);
+                    c=fgetc(stdin);
+                    if (is_double !=0) {
+                        Token token;
+                        token.type = TOKEN_LIT_DOUBLE;
+                        char* end;
+                        token.attribute.d_val=strtod(word.str, &end);
+                        return token;
+                    }
                     Token token;
                     token.type = TOKEN_LIT_INT;
                     token.attribute.i_val = atoi(word.str);
                     return token;
-                }
-                ungetc(c, stdin);
-                c = '.';
-            }
-
-            if (c=='e' || c=='E') {
-                is_double = 1;
-                string_add_character(&word, c);
-                c=fgetc(stdin);
-
-                if (c=='+' || c=='-') {
+                
+                default:
                     string_add_character(&word, c);
                     c=fgetc(stdin);
-                }
-
-                if (!isdigit(c)) {  //za "E/e" musí náalsedovat číslo
-                    fprintf(stderr,"Lexikální chyba 1:nepllatný exponent \n");   
-                    exit(1);
-                }
-                continue;
             }
-
-            string_add_character(&word, c);
-            c=fgetc(stdin);
         }
         ungetc(c, stdin);
 
