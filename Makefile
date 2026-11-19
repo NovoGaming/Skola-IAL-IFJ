@@ -1,9 +1,8 @@
 # STRUKTUROVANA VERZE
 # NEZAPOMEN PRED ODEVZDANIM NAHRADIT VYSTUPNI VERZI!
 
-OBJECTS = Src/Logger/logger.o Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o Tests/test_logger.o Src/parser.o Src/expression.o
-SOURCES = Src/Logger/logger.c Tests/test_logger.c Src/Logger/logger.h 
-
+OBJECTS = Src/Logger/logger.o Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o Src/parser.o Src/expression.o
+SOURCES = Src/CodeGen/codeGen.c Src/CodeGen/codeGen.h Src/Semantic/semantic.h Src/Semantic/semantic.c Src/Semantic/BST_ADT/BST.h Src/Semantic/BST_ADT/BST.c Src/expression.h Src/parser.c Src/Logger/logger.c Src/Logger/logger.h Src/Lexer/lexer.c Src/Lexer/lexer.h Src/Common/AST/AST.h Src/Common/AST/AST.c Src/Common/types.h Src/Common/tokens.h Src/expression.c Src/Main.c 
 CFLAGS += '-DIMMEDIATE_ABORT'
 
 build: $(OBJECTS) Src/Main.o

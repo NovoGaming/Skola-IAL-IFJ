@@ -5,4 +5,4 @@
 #ifndef SKOLA_IAL_IFJ_BST_H
 #define SKOLA_IAL_IFJ_BST_H
 
-#endif //SKOLA_IAL_IFJ_BST_H
+#endif // SKOLA_IAL_IFJ_BST_H
