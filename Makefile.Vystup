@@ -1,11 +1,11 @@
 # VYSTUPNI VERZE
 
-OBJECTS = src/logger.o src/lexer.o src/semantic.o src/AST/AST.o src/codeGen.o
+OBJECTS = src/logger.o src/lexer.o src/semantic.o src/AST.o src/codeGen.o
 SOURCES = src/logger.c Tests/test_logger.c src/logger.h 
 
 
 build: CFLAGS += '-DIMMEDIATE_ABORT'
-build: $(OBJECTS) Src/Main.o
+build: $(OBJECTS) src/Main.o
 	$(CC) $(CFLAGS) $^ -o compiler
 
 debug: CFLAGS += '-DDEBUG' '-g'
