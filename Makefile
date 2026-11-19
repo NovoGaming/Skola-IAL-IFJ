@@ -1,23 +1,18 @@
-
-# VYSTUPNI VERZE
-
-VYSTUP_OBJ = src/logger.o src/lexer.o src/semantic.o src/AST.o src/codeGen.o
-
-STRUKT_OBJ = Src/Logger/logger.o Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o Tests/test_logger.o
-STRUKT_SRC = Src/Logger/logger.c Tests/test_logger.c Src/Logger/logger.h 
-
-build: OBJECTS=$(VYSTUP_OBJ)
-build: construct
-
-
 # STRUKTUROVANA VERZE
-build-check: OBJECTS=$(STRUKT_OBJ)
-build-check: SOURCES=$(STRUKT_SRC)
-build-check: check debug
+# NEZAPOMEN PRED ODEVZDANIM NAHRADIT VYSTUPNI VERZI!
 
-# SPOLECNE
-construct: $(OBJECTS) Src/Main.o
+OBJECTS = Src/Logger/logger.o Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o Tests/test_logger.o
+SOURCES = Src/Logger/logger.c Tests/test_logger.c Src/Logger/logger.h 
+
+CFLAGS += '-DIMMEDIATE_ABORT'
+
+build: $(OBJECTS) Src/Main.o
 	$(CC) $(CFLAGS) $^ -o compiler
+
+debug: CFLAGS += '-DDEBUG' '-g'
+debug: build
+
+build-check: check debug
 
 # Seznam testu (makefile target, ne soubory!)
 TESTS = test_logger
@@ -26,14 +21,11 @@ check:
 	clang-format -i --style=LLVM $(SOURCES)
 	clang-tidy $(SOURCES)
 
-debug: CFLAGS += '-DDEBUG' '-g'
-debug: construct
 
+test: check
 test: CFLAGS += '-DDEBUG' '-g'
-test: build-check
-
 test: $(TESTS)
-	./test_logger
+	valgrind ./test_logger
 
 test_logger: Src/Logger/logger.o Tests/test_logger.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
@@ -42,7 +34,5 @@ test_logger: Src/Logger/logger.o Tests/test_logger.o
 	$(CC) $(CFLAGS) $^ -c -o $@
 
 
-CLEANUP=$(VYSTUP_OBJ)
-CLEANUP += $(STRUKT_OBJ)
 clean:
-	rm $(CLEANUP) compiler Src/Main.o test_logger Tests/test_logger.o
+	rm $(OBJECTS) compiler Src/Main.o test_logger Tests/test_logger.o

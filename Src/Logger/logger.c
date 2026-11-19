@@ -1,4 +1,5 @@
 #include "logger.h"
+#include <stdlib.h>
 
 // Chybovy kod, 0 = nic
 int error_code = 0;
@@ -36,9 +37,12 @@ void print_message(int retcode, int level, char *format, ...) {
   // tzn. mezi 0 a poctu typu ( = velikost pole message_types)
   if (level >= 0 && level < N_MESSAGE_TYPES) {
     // Pokud tisteni zpravy povoleno, vytiskni
-    if (level < verbosity_level) {
+    if (level <= verbosity_level) {
       fputs(message_type[level], stderr); // zacni kritickosti
       vfprintf(stderr, format, vfp_args); // pokracuj formatem
+#ifdef IMMEDIATE_ABORT
+      exit(retcode);
+#endif
     }
     // vycisti argv
     va_end(vfp_args);
@@ -50,6 +54,9 @@ void print_message(int retcode, int level, char *format, ...) {
         "Invalid logging level %i on the following format string: \"%s\"\r\n",
         level, format);
     va_end(vfp_args);
+#ifdef IMMEDIATE_ABORT
+    exit(99);
+#endif
   }
 }
 
