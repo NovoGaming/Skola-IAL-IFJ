@@ -1,7 +1,7 @@
 # STRUKTUROVANA VERZE
 # NEZAPOMEN PRED ODEVZDANIM NAHRADIT VYSTUPNI VERZI!
 
-OBJECTS = Src/Logger/logger.o Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o Tests/test_logger.o
+OBJECTS = Src/Logger/logger.o Src/Lexer/lexer.o Src/Semantic/semantic.o Src/Common/AST/AST.o Src/CodeGen/codeGen.o Tests/test_logger.o Src/parser.o Src/expression.o
 SOURCES = Src/Logger/logger.c Tests/test_logger.c Src/Logger/logger.h 
 
 CFLAGS += '-DIMMEDIATE_ABORT'
