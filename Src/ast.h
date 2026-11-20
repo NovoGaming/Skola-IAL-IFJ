@@ -71,7 +71,7 @@ struct ASTNode_tag {
         //parametr funkce
         struct{
             char *name;
-            ASTDataType data_type;
+            ASTDataType data_type;  //typ parametru (int, double, ...)
         }param;
 
         //deklarace
@@ -129,7 +129,142 @@ struct ASTNode_tag {
 
     }data;
 };
+/*
+ * Přidá nový uzel identifier
+ * Parametr *name -> string s názvem
+ */
+ASTNode *ast_new_identifier(const char *name);
 
+/*
+ * Přidá nový uzel int
+ * Parametr val -> hodnota čísla
+ */
+ASTNode *ast_new_int(int val);
 
+/*
+ * Přidá nový uzel double
+ * Parametr val -> hodnota čísla
+  */
+ASTNode *ast_new_double(double val);
+
+/*
+ * Přidá nový uzel string
+ * Parametr *val -> obsah stringu
+ */
+ASTNode *ast_new_string(const char *val);
+
+/*
+ * Přidá nový uzel unit
+ */
+ASTNode *ast_new_unit(void);
+
+/*
+ * Přidá nový uzel program
+ * Parametr *function -> ukazatel na první funkci programu
+ */
+ASTNode *ast_new_program(ASTNode *function);
+
+/*
+ * Přidá nový uzel definice funce
+ * Parametr *name -> název funkce
+ * Parametr is_main -> zda se jedná o @main
+ * Parametr is_1_line -> zda se jedná o jedmořádkovou funkci
+ * Parametr *params -> ukazatel na seznam oarametrů
+ * Parametr ret_type -> návratový typ funkce (void, int, ....)
+ * Parametr *body -> ukazatel na první/jediný příkaz
+ */
+ASTNode *ast_new_func_def(const char *name, bool is_main, bool is_1_line, ASTNode *params, ASTDataType ret_type, ASTNode *body);
+
+/*
+ * Přidá nový uzel parametru
+ * Parametr *name -> název parametru
+ * Parametr data_type -> typ parametru (int, double, ...)
+ */
+ASTNode *ast_new_param(const char *name, ASTDataType data_type);
+
+/*
+ * Přidá nový uzel deklaraci proměnné
+ * Parametr is_var -> 1 = var, 0 = val
+ * Parametr *name -> název proměnné
+ * Parametr data_type -> datový typ
+ * Parametr *init -> ukazatel na výraz nebo volání funkce...část za '='
+ */
+ASTNode *ast_new_var_decl(bool is_var, const char *name, ASTDataType data_type, ASTNode *init);
+
+/*
+ * Přidá nový uzel přiřazení
+ * Parametr *name -> název proměnné
+ * Parametr *value -> hodnota, kterou přiřazujeme
+ */
+ASTNode *ast_new_assign(const char *name, ASTNode *value);
+
+/*
+ * Přidá nový uzel if
+ * Parametr *cond -> ukazatel na podmínku
+ * Parametr *then_body -> ukazatel na tělo then funkce
+ * Parametr *else_body -> ukazatel na tělo else funkce
+ */
+ASTNode *ast_new_if(ASTNode *cond, ASTNode *then_body, ASTNode *else_body);
+
+/*
+ * Přidá nový uzel while
+ * Parametr *cond -> ukazatel na podmínku
+ * Parametr *body -> ukazatel na tělo funkce
+ */
+ASTNode *ast_new_while(ASTNode *cond, ASTNode *body);
+
+/*
+ * Přidá nový uzel return
+ * Parametr *return_value -> ukazatel na návratovou hodnotu
+ */
+ASTNode *ast_new_return(ASTNode *return_value);
+
+/*
+ * Přidá nový uzel volání funkce
+ * Parametr *name -> jméno funkce
+ * Parametr *args -> ukazatel na seznam argumentů
+ */
+ASTNode *ast_new_func_call(const char *name, ASTNode *args);
+
+/*
+ * Přidá nový uzel volání binárního operátoru
+ * Parametr op -> typ operátoru (-, +, *....)
+ * Parametr *left -> ukazatel na levou část výrazu
+ * Parametr *right -> ukazatel na pravou část výrazu
+ */
+ASTNode *ast_new_bin_op(TokenType op, ASTNode *left, ASTNode *right);
+
+/*
+ * Přidá nový uzel volání unárního operátoru
+ * Parametr op -> typ operátoru (-, +)
+ * Parametr *right -> ukazatel na pravou část výrazu
+ */
+ASTNode *ast_new_un_op(TokenType op, ASTNode *right);
+
+/*
+ * Přidá nový uzel na konec seznamu sourozenců (přes ukazatel next)
+ * Parametr **head -> adresa ukazatele na začátek seznamu
+ * Parametr *new_node -> uzel, který se má připojit na konec
+ */
+void ast_append(ASTNode **head, ASTNode *new_node);
+
+/*
+ * Převede typ tokenu z lexeru na datový typ AST
+ * Parametr token_type -> typ tokenu (Int, Double, String, Unit, Empty)
+ */
+ASTDataType ast_token_to_type(TokenType token_type);
+
+/*
+ * Rekurzivně uvolní celý podstrom, jeho sourozence i alokované řetězce
+ * Parametr *node -> ukazatel na kořen od kterého chceme mazat
+ */
+void ast_free(ASTNode *node);
+
+/*
+ * Vypíše strukturu AST s odsazením
+ * Parametr *node -> ukazatel na uzel
+ * Parametr indent -> aktuální úroveň odsazení
+ */
+void ast_print(const ASTNode *node, int indent);
 
 #endif
