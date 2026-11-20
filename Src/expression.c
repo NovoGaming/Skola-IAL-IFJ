@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "expression.h"
-#include "Lexer/lexer.h"
+#include "lexer.h"
 
 /*
  * Inicializuje zásobník výrazů s počáteční kapacitou 16 položek.

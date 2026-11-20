@@ -5,7 +5,7 @@
 #ifndef EXPRESSION_H
 #define EXPRESSION_H
 
-#include "Lexer/lexer.h"
+#include "lexer.h"
 
 //Typ položky uložené na zásobníku precedenčního analyzátoru
 typedef enum {
