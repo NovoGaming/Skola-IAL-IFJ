@@ -303,6 +303,76 @@ void ast_free(ASTNode *node){
     ASTNode *next;
 
     while (node != NULL) {
+
+        switch (node->type) {
+            case AST_ASSIGN:
+                ast_free(node->data.assign.value);
+                free(node->data.assign.name);
+                break;
+
+            case AST_BIN_OP:
+                ast_free(node->data.bin_op.left);
+                ast_free(node->data.bin_op.right);
+                break;
+
+            case AST_UNARY_OP:
+                ast_free(node->data.un_op.right);
+                break;
+            
+            case AST_FUNC_CALL:
+                ast_free(node->data.func_call.args);
+                free(node->data.func_call.name);
+                break;
+
+            case AST_FUNC_DEF:
+                ast_free(node->data.func_def.body);
+                ast_free(node->data.func_def.params);
+                free(node->data.func_def.name);
+                break;
+
+            case AST_IDENTIFIER:
+                free(node->data.identifier_name);
+                break;
+
+            case AST_IF:
+                ast_free(node->data.if_stmt.cond);
+                ast_free(node->data.if_stmt.else_body);
+                ast_free(node->data.if_stmt.then_body);
+                break;
+
+            case AST_LIT_DOUBLE:
+            case AST_LIT_INT:
+            case AST_LIT_UNIT:
+                break;
+
+            case AST_LIT_STRING:
+                free(node->data.string_val);
+                break;
+
+            case AST_PARAM:
+                free(node->data.param.name);
+                break;
+
+            case AST_PROGRAM:
+                ast_free(node->data.program.function);
+                break;
+
+            case AST_RETURN:
+                ast_free(node->data.return_stmt.return_value);
+                break;
+
+            case AST_VAR_DECL:
+                ast_free(node->data.declaration.init);
+                free(node->data.declaration.name);
+                break;
+
+            case AST_WHILE:
+                ast_free(node->data.while_stmt.body);
+                ast_free(node->data.while_stmt.cond);
+                break;
+        }
+
+
         next = node->next;
         free(node);
         node = next;
