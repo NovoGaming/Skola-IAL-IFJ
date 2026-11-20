@@ -7,25 +7,26 @@
 
 #include "lexer.h"
 
-//Typ položky uložené na zásobníku precedenčního analyzátoru
+// Typ položky uložené na zásobníku precedenčního analyzátoru
 typedef enum {
-    ITEM_TERMINAL,     // Terminální symbol (token: operátor, operand, závorka, zarážka $)
-    ITEM_NON_TERMINAL, // Zredukovaný výraz (E)
-    ITEM_STOP_MARK     // Redukční zarážka (<) vložená při operaci SHIFT
+  ITEM_TERMINAL, // Terminální symbol (token: operátor, operand, závorka,
+                 // zarážka $)
+  ITEM_NON_TERMINAL, // Zredukovaný výraz (E)
+  ITEM_STOP_MARK     // Redukční zarážka (<) vložená při operaci SHIFT
 } StackItemType;
 
 // Samotná položka na zásobníku
 typedef struct {
-    StackItemType type; // Rozlišení terminál / neterminál / zarážka
-    Token token;        // Token uložený v položce (pro ITEM_TERMINAL)
-    int IsUnary;        // Příznak 1, pokud je token unárním operátorem (+/-), jinak 0
+  StackItemType type; // Rozlišení terminál / neterminál / zarážka
+  Token token;        // Token uložený v položce (pro ITEM_TERMINAL)
+  int IsUnary; // Příznak 1, pokud je token unárním operátorem (+/-), jinak 0
 } StackItem;
 
 // Dynamický zásobník pro výrazy
 typedef struct {
-    StackItem *items; // Dynamicky alokované pole položek
-    int capacity;     // Aktuální kapacita zásobníku
-    int top_index;    // Index vrcholového prvku (-1 značí prázdný zásobník)
+  StackItem *items; // Dynamicky alokované pole položek
+  int capacity;     // Aktuální kapacita zásobníku
+  int top_index;    // Index vrcholového prvku (-1 značí prázdný zásobník)
 } ExprStack;
 
 /*
@@ -41,7 +42,8 @@ void expr_stack_init(ExprStack *s);
  * parametr token -> Hodnota tokenu (relevantní pro ITEM_TERMINAL).
  * parametr isUnary -> Příznak unárního operátoru (1 = unární, 0 = ostatní).
  */
-void expr_stack_push(ExprStack *s, StackItemType type, Token token, int isUnary);
+void expr_stack_push(ExprStack *s, StackItemType type, Token token,
+                     int isUnary);
 
 /*
  * Odstraní vrcholovou položku ze zásobníku.
@@ -55,13 +57,12 @@ void expr_stack_pop(ExprStack *s);
  */
 void expr_stack_free(ExprStack *s);
 
-
 /*
- * Posune proud tokenů v parseru o jeden prvek a vrátí nový aktuální token. (advance)
- * Implementováno v parser.c.
- * Vrací nový aktuální token z proudu tokenů.
+ * Posune proud tokenů v parseru o jeden prvek a vrátí nový aktuální token.
+ * (advance) Implementováno v parser.c. Vrací nový aktuální token z proudu
+ * tokenů.
  */
-Token expr_get_next_token();
+Token expr_get_next_token(void);
 
 /*
  * Vrátí ukazatel na vrcholovou položku zásobníku LIBOVOLNÉHO typu.
@@ -75,12 +76,12 @@ StackItem *expr_stack_top(ExprStack *s);
  * parametr s -> Ukazatel na zásobník.
  * Vrací ukazatel na nejvyšší TERMINÁLNÍ StackItem
  */
-StackItem* expr_stack_top_terminal(ExprStack *s);
+StackItem *expr_stack_top_terminal(ExprStack *s);
 
 /*
  * Provede syntaktickou analýzu výrazu.
- * Čte tokeny z parseru až po dosažení tokenu nepatřícího do výrazu (např. EOL, then, do....).
- * parametr current_token -> Ukazatel na aktuální token parseru
+ * Čte tokeny z parseru až po dosažení tokenu nepatřícího do výrazu (např. EOL,
+ * then, do....). parametr current_token -> Ukazatel na aktuální token parseru
  */
 void parse_expression(Token *current_token);
 

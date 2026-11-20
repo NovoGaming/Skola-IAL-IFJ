@@ -6,83 +6,83 @@
 #define SCANNER_H
 
 typedef enum {
-//klíčová slova
-    TOKEN_KW_DEF,
-    TOKEN_KW_DO,
-    TOKEN_KW_ELSE,
-    TOKEN_KW_IF,
-    TOKEN_KW_IMPORT,
-    TOKEN_KW_RETURN,
-    TOKEN_KW_THEN,
-    TOKEN_KW_VAL,
-    TOKEN_KW_VAR,
-    TOKEN_KW_WHILE,
+  // klíčová slova
+  TOKEN_KW_DEF,
+  TOKEN_KW_DO,
+  TOKEN_KW_ELSE,
+  TOKEN_KW_IF,
+  TOKEN_KW_IMPORT,
+  TOKEN_KW_RETURN,
+  TOKEN_KW_THEN,
+  TOKEN_KW_VAL,
+  TOKEN_KW_VAR,
+  TOKEN_KW_WHILE,
 
-//klíčová slova - datové typy
-    TOKEN_KW_TYPE_DOUBLE,
-    TOKEN_KW_TYPE_INT,
-    TOKEN_KW_TYPE_STRING,
-    TOKEN_KW_TYPE_UNIT,
+  // klíčová slova - datové typy
+  TOKEN_KW_TYPE_DOUBLE,
+  TOKEN_KW_TYPE_INT,
+  TOKEN_KW_TYPE_STRING,
+  TOKEN_KW_TYPE_UNIT,
 
-//Identifikátory
-    TOKEN_IDENTIFIER,
-    TOKEN_LIT_INT,
-    TOKEN_LIT_STRING,
-    TOKEN_LIT_DOUBLE,
+  // Identifikátory
+  TOKEN_IDENTIFIER,
+  TOKEN_LIT_INT,
+  TOKEN_LIT_STRING,
+  TOKEN_LIT_DOUBLE,
 
-//Matematické operátory
-    TOKEN_OP_ASSIGN,
-    TOKEN_OP_PLUS,
-    TOKEN_OP_MINUS,
-    TOKEN_OP_MUL,
-    TOKEN_OP_DIV,
-    
-//relační
-    TOKEN_EQ,   // ==
-    TOKEN_NEQ,  // !=
-    TOKEN_LT,   // < 
-    TOKEN_GT,   // >
-    TOKEN_LTE,  // <=
-    TOKEN_GTE,  // >=
+  // Matematické operátory
+  TOKEN_OP_ASSIGN,
+  TOKEN_OP_PLUS,
+  TOKEN_OP_MINUS,
+  TOKEN_OP_MUL,
+  TOKEN_OP_DIV,
 
-//odělovače
-    TOKEN_LBRAC,    // (
-    TOKEN_RBRAC,    // )
-    TOKEN_COLON,    // : (PRO URČENÍ TYPU)
-    TOKEN_COMMA,    // ,
-    TOKEN_DOT,      // .
-    TOKEN_SEMICOLON,// ;
+  // relační
+  TOKEN_EQ,  // ==
+  TOKEN_NEQ, // !=
+  TOKEN_LT,  // <
+  TOKEN_GT,  // >
+  TOKEN_LTE, // <=
+  TOKEN_GTE, // >=
 
-//řídíci znaky
-    TOKEN_EOL,          //KONE ŘÁDKU
-    TOKEN_EOF,          //KONEC SOUBORU
-    TOKEN_ERROR,        //CHYBA
-    TOKEN_BLOCK_START,  //VSTUP DO BLOKU
-    TOKEN_BLOCK_END,    //VÝSTUP Z BLOKU
+  // odělovače
+  TOKEN_LBRAC,     // (
+  TOKEN_RBRAC,     // )
+  TOKEN_COLON,     // : (PRO URČENÍ TYPU)
+  TOKEN_COMMA,     // ,
+  TOKEN_DOT,       // .
+  TOKEN_SEMICOLON, // ;
 
-    TOKEN_AT,           //@
-}TokenType;
+  // řídíci znaky
+  TOKEN_EOL,         // KONE ŘÁDKU
+  TOKEN_EOF,         // KONEC SOUBORU
+  TOKEN_ERROR,       // CHYBA
+  TOKEN_BLOCK_START, // VSTUP DO BLOKU
+  TOKEN_BLOCK_END,   // VÝSTUP Z BLOKU
+
+  TOKEN_AT, //@
+} TokenType;
 
 typedef struct {
-    TokenType type; // Typ tokenu
-    union {
-        int i_val;    // Hodnota celočíselného literálu (TOKEN_LIT_INT)
-        double d_val; // Hodnota desetinného literálu (TOKEN_LIT_DOUBLE)
-        char *s_val;  // Dynamický řetězec (TOKEN_IDENTIFIER, TOKEN_LIT_STRING)
-    } attribute;
+  TokenType type; // Typ tokenu
+  union {
+    int i_val;    // Hodnota celočíselného literálu (TOKEN_LIT_INT)
+    double d_val; // Hodnota desetinného literálu (TOKEN_LIT_DOUBLE)
+    char *s_val;  // Dynamický řetězec (TOKEN_IDENTIFIER, TOKEN_LIT_STRING)
+  } attribute;
 } Token;
 
-//struktura pro TokenStream, který se předává parseru
+// struktura pro TokenStream, který se předává parseru
 typedef struct {
-    Token *tokens; // Ukazatel na pole tokenů
-    int length;    // Aktuální počet uložených tokenů
-    int capacity;  // Alokovaná kapacita pole
+  Token *tokens; // Ukazatel na pole tokenů
+  int length;    // Aktuální počet uložených tokenů
+  int capacity;  // Alokovaná kapacita pole
 } TokenStream;
 
-//Načte a vrací následující token ze vstupu
-Token get_next_token();
+// Načte a vrací následující token ze vstupu
+Token get_next_token(void);
 
-//Opakovaně volá get_next_token dokud nenarazí na TOKEN_EOF
-int lexer(TokenStream* stream);
+// Opakovaně volá get_next_token dokud nenarazí na TOKEN_EOF
+int lexer(TokenStream *stream);
 
 #endif

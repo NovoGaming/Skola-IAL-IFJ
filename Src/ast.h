@@ -9,125 +9,125 @@
 #include "lexer.h"
 #include <stdbool.h>
 
-//Typ uložených dat (i prázdné)
-typedef enum{
-    DATA_TYPE_EMPTY,
-    DATA_TYPE_INT,
-    DATA_TYPE_STRING,
-    DATA_TYPE_DOUBLE,
-    DATA_TYPE_UNIT
-}ASTDataType;
+// Typ uložených dat (i prázdné)
+typedef enum {
+  DATA_TYPE_EMPTY,
+  DATA_TYPE_INT,
+  DATA_TYPE_STRING,
+  DATA_TYPE_DOUBLE,
+  DATA_TYPE_UNIT
+} ASTDataType;
 
-//Typ daného uzlu
-typedef enum{
-    AST_PROGRAM,
-    AST_FUNC_DEF,
-    AST_PARAM,
-    AST_VAR_DECL,
-    AST_ASSIGN,
-    AST_IF,
-    AST_WHILE,
-    AST_RETURN,
-    AST_FUNC_CALL,
-    AST_BIN_OP,
-    AST_UNARY_OP,
-    AST_IDENTIFIER,
-    AST_LIT_INT,
-    AST_LIT_STRING,
-    AST_LIT_DOUBLE,
-    AST_LIT_UNIT
-}ASTNodeType;
+// Typ daného uzlu
+typedef enum {
+  AST_PROGRAM,
+  AST_FUNC_DEF,
+  AST_PARAM,
+  AST_VAR_DECL,
+  AST_ASSIGN,
+  AST_IF,
+  AST_WHILE,
+  AST_RETURN,
+  AST_FUNC_CALL,
+  AST_BIN_OP,
+  AST_UNARY_OP,
+  AST_IDENTIFIER,
+  AST_LIT_INT,
+  AST_LIT_STRING,
+  AST_LIT_DOUBLE,
+  AST_LIT_UNIT
+} ASTNodeType;
 
 typedef struct ASTNode_tag ASTNode;
 
-//struktura pro uzel stromu
+// struktura pro uzel stromu
 struct ASTNode_tag {
-    ASTNodeType type;
-    ASTNode *next;
+  ASTNodeType type;
+  ASTNode *next;
 
-    union{
-        char *identifier_name;  // pro AST_IDENTIFIER
-        int int_val;            // pro AST_LIT_INT
-        double double_val;      // pro AST_LIT_DOUBLE
-        char *string_val;       // pro AST_LIT_STRING
+  union {
+    char *identifier_name; // pro AST_IDENTIFIER
+    int int_val;           // pro AST_LIT_INT
+    double double_val;     // pro AST_LIT_DOUBLE
+    char *string_val;      // pro AST_LIT_STRING
 
-        //začátek programu
-        struct{
-            ASTNode *function;  //ukazatel na první funkci (pouze při začátku souboru)
-        
-        }program;
+    // začátek programu
+    struct {
+      ASTNode *function; // ukazatel na první funkci (pouze při začátku souboru)
 
-        //definice funkce
-        struct{
-            char *name;
-            bool is_main;
-            bool is_1_line;
-            ASTNode *params;                //seznam AST_PARAM
-            ASTNode *body;                  //ukazuje na první/jediný příkaz
-            ASTDataType func_return_type;   //Návratový typ (void, int, double...)
-            
-        }func_def;
+    } program;
 
-        //parametr funkce
-        struct{
-            char *name;
-            ASTDataType data_type;  //typ parametru (int, double, ...)
-        }param;
+    // definice funkce
+    struct {
+      char *name;
+      bool is_main;
+      bool is_1_line;
+      ASTNode *params;              // seznam AST_PARAM
+      ASTNode *body;                // ukazuje na první/jediný příkaz
+      ASTDataType func_return_type; // Návratový typ (void, int, double...)
 
-        //deklarace
-        struct{
-            char *name;
-            bool is_var;            //1 = var, 0 = val
-            ASTDataType data_type;  //Datový typ (int, double...)
-            ASTNode *init;          // výraz nebo volání funkce...část za '='
+    } func_def;
 
-        }declaration;
+    // parametr funkce
+    struct {
+      char *name;
+      ASTDataType data_type; // typ parametru (int, double, ...)
+    } param;
 
-        //funkce přiřazení
-        struct {
-            char *name;
-            ASTNode *value;     // výraz nebo volání funkce...část za '='
+    // deklarace
+    struct {
+      char *name;
+      bool is_var;           // 1 = var, 0 = val
+      ASTDataType data_type; // Datový typ (int, double...)
+      ASTNode *init;         // výraz nebo volání funkce...část za '='
 
-        } assign;
+    } declaration;
 
-        //funkce if
-        struct {
-            ASTNode *cond;      // ukazatel na uzel s podmínkou
-            ASTNode *then_body; // ukazatel na seznam příkazů then větve
-            ASTNode *else_body; // ukazatel na seznam příkazů else větve
-        } if_stmt;
+    // funkce přiřazení
+    struct {
+      char *name;
+      ASTNode *value; // výraz nebo volání funkce...část za '='
 
-        //funkce while
-        struct {
-            ASTNode *cond;      // ukazatel na uzel s podmínkou
-            ASTNode *body;      // ukazatel na seznam příkazů
-        } while_stmt;
+    } assign;
 
-        //návrat funkce
-        struct {
-            ASTNode *return_value;      // může být i null
-        } return_stmt;
+    // funkce if
+    struct {
+      ASTNode *cond;      // ukazatel na uzel s podmínkou
+      ASTNode *then_body; // ukazatel na seznam příkazů then větve
+      ASTNode *else_body; // ukazatel na seznam příkazů else větve
+    } if_stmt;
 
-        //volání funkce
-        struct {
-            char *name;
-            ASTNode *args;      // seznam argumentů
-        } func_call;
+    // funkce while
+    struct {
+      ASTNode *cond; // ukazatel na uzel s podmínkou
+      ASTNode *body; // ukazatel na seznam příkazů
+    } while_stmt;
 
-        //binární operátor
-        struct {
-            TokenType op;
-            ASTNode *left;      //levá čáast výrazu
-            ASTNode *right;     //pravá část výrazu
-        } bin_op;
+    // návrat funkce
+    struct {
+      ASTNode *return_value; // může být i null
+    } return_stmt;
 
-        //unární operátor
-        struct {
-            TokenType op;
-            ASTNode *right;     //pravá část výrazu
-        } un_op;
+    // volání funkce
+    struct {
+      char *name;
+      ASTNode *args; // seznam argumentů
+    } func_call;
 
-    }data;
+    // binární operátor
+    struct {
+      TokenType op;
+      ASTNode *left;  // levá čáast výrazu
+      ASTNode *right; // pravá část výrazu
+    } bin_op;
+
+    // unární operátor
+    struct {
+      TokenType op;
+      ASTNode *right; // pravá část výrazu
+    } un_op;
+
+  } data;
 };
 /*
  - Přidá nový uzel identifier
@@ -173,7 +173,8 @@ ASTNode *ast_new_program(ASTNode *function);
  - Parametr ret_type -> návratový typ funkce (void, int, ....)
  - Parametr *body -> ukazatel na první/jediný příkaz
  */
-ASTNode *ast_new_func_def(const char *name, bool is_main, bool is_1_line, ASTNode *params, ASTDataType ret_type, ASTNode *body);
+ASTNode *ast_new_func_def(const char *name, bool is_main, bool is_1_line,
+                          ASTNode *params, ASTDataType ret_type, ASTNode *body);
 
 /*
  - Přidá nový uzel parametru
@@ -189,7 +190,8 @@ ASTNode *ast_new_param(const char *name, ASTDataType data_type);
  - Parametr data_type -> datový typ
  - Parametr *init -> ukazatel na výraz nebo volání funkce...část za '='
  */
-ASTNode *ast_new_var_decl(bool is_var, const char *name, ASTDataType data_type, ASTNode *init);
+ASTNode *ast_new_var_decl(bool is_var, const char *name, ASTDataType data_type,
+                          ASTNode *init);
 
 /*
  - Přidá nový uzel přiřazení
@@ -259,12 +261,5 @@ ASTDataType ast_token_to_type(TokenType token_type);
  - Parametr *node -> ukazatel na kořen od kterého chceme mazat
  */
 void ast_free(ASTNode *node);
-
-/*
- - Vypíše strukturu AST s odsazením
- - Parametr *node -> ukazatel na uzel
- - Parametr indent -> aktuální úroveň odsazení
- */
-void ast_print(const ASTNode *node, int indent);
 
 #endif
