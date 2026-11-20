@@ -41,3 +41,220 @@ static char *ast_strdup(const char *str) {
 
     return copy;
 }
+
+ASTNode *ast_new_int(int val){
+    ASTNode *node;
+    node = ast_alloc_node(AST_LIT_INT);
+    if (node == NULL) return NULL;
+
+    node->data.int_val = val;
+
+    return node;
+}
+
+ASTNode *ast_new_double(double val){
+    ASTNode *node;
+    node = ast_alloc_node(AST_LIT_DOUBLE);
+    if (node == NULL) return NULL;
+
+    node->data.double_val = val;
+
+    return node;
+}
+
+ASTNode *ast_new_unit(void){
+    ASTNode *node;
+    node = ast_alloc_node(AST_LIT_UNIT);
+    if (node == NULL) return NULL;
+
+    return node;
+}
+
+ASTNode *ast_new_identifier(const char *name){
+    ASTNode *node;
+    node = ast_alloc_node(AST_IDENTIFIER);
+    if (node == NULL) return NULL;
+
+    if (name != NULL) {
+        node->data.identifier_name = ast_strdup(name);
+        if (node->data.identifier_name == NULL) {
+            free(node);
+            return NULL;
+        }
+    }
+
+    return node;
+}
+
+ASTNode *ast_new_string(const char *name){
+    ASTNode *node;
+    node = ast_alloc_node(AST_LIT_STRING);
+    if (node == NULL) return NULL;
+
+    if (name != NULL) {
+        node->data.string_val = ast_strdup(name);
+        if (node->data.string_val == NULL) {
+            free(node);
+            return NULL;
+        }
+    }
+
+    return node;
+}
+
+ASTNode *ast_new_assign(const char *name, ASTNode *value){
+    ASTNode *node;
+    node = ast_alloc_node(AST_ASSIGN);
+    if (node == NULL) return NULL;
+
+    if (name != NULL) {
+        node->data.assign.name = ast_strdup(name);
+        if (node->data.assign.name == NULL) {
+            free(node);
+            return NULL;
+        }
+    }
+
+    node->data.assign.value = value;
+    return node;
+
+}
+
+ASTNode *ast_new_bin_op(TokenType op, ASTNode *left, ASTNode *right){
+    ASTNode *node;
+    node = ast_alloc_node(AST_BIN_OP);
+    if (node == NULL) return NULL;
+
+    node->data.bin_op.op = op;
+    node->data.bin_op.left = left;
+    node->data.bin_op.right = right;
+
+    return node;
+}
+
+ASTNode *ast_new_un_op(TokenType op, ASTNode *right){
+    ASTNode *node;
+    node = ast_alloc_node(AST_UNARY_OP);
+    if (node == NULL) return NULL;
+
+    node->data.un_op.op = op;
+    node->data.un_op.right = right;
+
+    return node;
+}
+
+ASTNode *ast_new_func_call(const char *name, ASTNode *args){
+    ASTNode *node;
+    node = ast_alloc_node(AST_FUNC_CALL);
+    if (node == NULL) return NULL;
+
+    if (name != NULL) {
+        node->data.func_call.name = ast_strdup(name);
+        if (node->data.func_call.name == NULL) {
+            free(node);
+            return NULL;
+        }
+    }
+
+    node->data.func_call.args = args;
+    return node;
+}
+
+ASTNode *ast_new_func_def(const char *name, bool is_main, bool is_1_line, ASTNode *params, ASTDataType ret_type, ASTNode *body){
+    ASTNode *node;
+    node = ast_alloc_node(AST_FUNC_DEF);
+    if (node == NULL) return NULL;
+
+    if (name != NULL) {
+        node->data.func_def.name = ast_strdup(name);
+        if (node->data.func_def.name == NULL) {
+            free(node);
+            return NULL;
+        }
+    }
+
+    node->data.func_def.is_main = is_main;
+    node->data.func_def.is_1_line = is_1_line;
+    node->data.func_def.params = params;
+    node->data.func_def.func_return_type = ret_type;
+    node->data.func_def.body = body;
+
+    return node;
+}
+
+ASTNode *ast_new_if(ASTNode *cond, ASTNode *then_body, ASTNode *else_body){
+    ASTNode *node;
+    node = ast_alloc_node(AST_IF);
+    if (node == NULL) return NULL;
+
+    node->data.if_stmt.cond = cond;
+    node->data.if_stmt.then_body = then_body;
+    node->data.if_stmt.else_body = else_body;
+
+    return node;
+}
+
+ASTNode *ast_new_param(const char *name, ASTDataType data_type){
+    ASTNode *node;
+    node = ast_alloc_node(AST_PARAM);
+    if (node == NULL) return NULL;
+
+    if (name != NULL) {
+        node->data.param.name = ast_strdup(name);
+        if (node->data.param.name == NULL) {
+            free(node);
+            return NULL;
+        }
+    }
+
+    node->data.param.data_type = data_type;
+    return node;
+}
+
+ASTNode *ast_new_program(ASTNode *function){
+    ASTNode *node;
+    node = ast_alloc_node(AST_PROGRAM);
+    if (node == NULL) return NULL;
+
+    node->data.program.function = function;
+    return node;
+}
+
+ASTNode *ast_new_return(ASTNode *return_value){
+    ASTNode *node;
+    node = ast_alloc_node(AST_RETURN);
+    if (node == NULL) return NULL;
+
+    node->data.return_stmt.return_value = return_value;
+    return node;
+}
+
+ASTNode *ast_new_var_decl(bool is_var, const char *name, ASTDataType data_type, ASTNode *init){
+    ASTNode *node;
+    node = ast_alloc_node(AST_VAR_DECL);
+    if (node == NULL) return NULL;
+
+    if (name != NULL) {
+        node->data.declaration.name = ast_strdup(name);
+        if (node->data.declaration.name == NULL) {
+            free(node);
+            return NULL;
+        }
+    }
+
+    node->data.declaration.is_var = is_var;
+    node->data.declaration.data_type = data_type;
+    node->data.declaration.init = init;
+    return node;
+}
+
+ASTNode *ast_new_while(ASTNode *cond, ASTNode *body){
+    ASTNode *node;
+    node = ast_alloc_node(AST_WHILE);
+    if (node == NULL) return NULL;
+
+    node->data.while_stmt.cond = cond;
+    node->data.while_stmt.body = body;
+    return node;
+}
+
