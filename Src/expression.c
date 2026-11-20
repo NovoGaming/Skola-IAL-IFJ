@@ -3,6 +3,7 @@
  * Autor:   Samuel Zubák (xzubaks00)
  */
 #include "expression.h"
+#include "AST.h"
 #include "lexer.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +30,7 @@ void expr_stack_init(ExprStack *s) {
  * parametr isUnary -> Příznak unárního operátoru (1 = unární, 0 = ostatní).
  */
 void expr_stack_push(ExprStack *s, StackItemType type, Token token,
-                     int isUnary) {
+                     int isUnary, ASTNode *node) {
   if (s->top_index + 1 >= s->capacity) { // pokud je navržená kapaicta, navýší
                                          // se
     s->capacity *= 2;
@@ -46,6 +47,7 @@ void expr_stack_push(ExprStack *s, StackItemType type, Token token,
   s->items[s->top_index].type = type;
   s->items[s->top_index].token = token;
   s->items[s->top_index].IsUnary = isUnary;
+  s->items[s->top_index].node = node;
 }
 
 /*
@@ -197,6 +199,7 @@ void stack_insert_stop_mark(ExprStack *stack) {
 
       // Vložení zarážky na uvolněné místo hned nad terminálem
       stack->items[i + 1].type = ITEM_STOP_MARK;
+      stack->items[i + 1].node = NULL;
       stack->top_index++;
       return;
     }
@@ -242,6 +245,7 @@ void reduce_rule(ExprStack *stack) {
     }
   }
 
+  ASTNode *new_node = NULL;
   int valid = 0; // Příznak pro validitu odebraných prvků
 
   // Ověření gramatických pravidel podle počtu odebraných prvků
@@ -250,13 +254,23 @@ void reduce_rule(ExprStack *stack) {
     if (stack_used[0].type == ITEM_TERMINAL) {
       switch (stack_used[0].token.type) {
       case TOKEN_IDENTIFIER:
-      case TOKEN_LIT_STRING:
+        new_node = ast_new_identifier(stack_used[0].token.attribute.s_val);
         free(stack_used[0].token.attribute.s_val);
         valid = 1;
         break;
 
+      case TOKEN_LIT_STRING:
+        new_node = ast_new_string(stack_used[0].token.attribute.s_val);
+        free(stack_used[0].token.attribute.s_val);
+        valid = 1;
+        break;
       case TOKEN_LIT_INT:
+        new_node = ast_new_int(stack_used[0].token.attribute.i_val);
+        valid = 1;
+        break;
+
       case TOKEN_LIT_DOUBLE:
+        new_node = ast_new_double(stack_used[0].token.attribute.d_val);
         valid = 1;
         break;
 
@@ -270,6 +284,7 @@ void reduce_rule(ExprStack *stack) {
     if (stack_used[0].type == ITEM_NON_TERMINAL &&
         stack_used[1].type == ITEM_TERMINAL && stack_used[1].IsUnary == 1) {
       // u- || u1
+      new_node = ast_new_un_op(stack_used[1].token.type, stack_used[0].node);
       valid = 1;
     }
     if (stack_used[0].type == ITEM_TERMINAL &&
@@ -277,6 +292,7 @@ void reduce_rule(ExprStack *stack) {
         stack_used[1].type == ITEM_TERMINAL &&
         stack_used[1].token.type == TOKEN_LBRAC) {
       // ()
+      new_node = ast_new_unit();
       valid = 1;
     }
     break;
@@ -288,6 +304,7 @@ void reduce_rule(ExprStack *stack) {
         stack_used[2].type == ITEM_TERMINAL &&
         stack_used[2].token.type == TOKEN_LBRAC) {
       // (E)
+      new_node = stack_used[1].node;
       valid = 1;
     }
 
@@ -306,6 +323,7 @@ void reduce_rule(ExprStack *stack) {
       case TOKEN_GT:
       case TOKEN_GTE:
         // E op E
+        new_node = ast_new_bin_op(stack_used[1].token.type,stack_used[2].node,stack_used[0].node);
         valid = 1;
         break;
 
@@ -324,9 +342,15 @@ void reduce_rule(ExprStack *stack) {
     error_exit(2);
   }
 
+  if (new_node == NULL) {
+    fprintf(stderr, "Chyba alokace AST ve vyrazu.\n");
+    expr_stack_free(stack);
+    error_exit(99);
+  }
+
   // Vložení zredukovaného neterminálu E zpět na zásobník
   Token token = {0};
-  expr_stack_push(stack, ITEM_NON_TERMINAL, token, 0);
+  expr_stack_push(stack, ITEM_NON_TERMINAL, token, 0, new_node);
 }
 
 /*
@@ -335,14 +359,14 @@ void reduce_rule(ExprStack *stack) {
  * výraz Parametr current_token -> Ukazatel na aktuální token parseru (průběžně
  * aktualizován).
  */
-void parse_expression(Token *current_token) {
+ASTNode *parse_expression(Token *current_token) {
   int bracket = 0; // Počet otevřených závorek v aktuálním výrazu
   ExprStack stack;
   Token end_token; // Pomocný token reprezentující dno zásobníku
   end_token.type = TOKEN_EOL;
 
   expr_stack_init(&stack);
-  expr_stack_push(&stack, ITEM_TERMINAL, end_token, 0);
+  expr_stack_push(&stack, ITEM_TERMINAL, end_token, 0, NULL);
 
   while (1) {
     // 1. Získání nejvyššího terminálu na zásobníku -> určení řádku tabulky
@@ -402,40 +426,19 @@ void parse_expression(Token *current_token) {
     PrecAction action = precedence_table[top_idx][input_idx];
     switch (action) {
     case SHIFT:
-      // Vložení zarážky '<', přesun tokenu na zásobník a načtení dalšího tokenu
-      if (input_idx == 0) {
-        // Unární operátor uložíme s příznakem IsUnary = 1
         stack_insert_stop_mark(&stack);
-        expr_stack_push(&stack, ITEM_TERMINAL, *current_token, 1);
+        expr_stack_push(&stack, ITEM_TERMINAL, *current_token,
+                        (input_idx == 0) ? 1 : 0, NULL);
         if (current_token->type == TOKEN_LBRAC) {
-          bracket++;
+            bracket++;
         }
         *current_token = expr_get_next_token();
         break;
-
-      } else {
-        // Běžný token uložíme s příznakem IsUnary = 0
-        stack_insert_stop_mark(&stack);
-        expr_stack_push(&stack, ITEM_TERMINAL, *current_token, 0);
-        if (current_token->type == TOKEN_LBRAC) {
-          bracket++;
-        }
-        *current_token = expr_get_next_token();
-        break;
-      }
-
-      stack_insert_stop_mark(&stack);
-      expr_stack_push(&stack, ITEM_TERMINAL, *current_token, 0);
-      if (current_token->type == TOKEN_LBRAC) {
-        bracket++;
-      }
-      *current_token = expr_get_next_token();
-      break;
 
     case EQUAL:
       // Párování '(' a ')': přesun ')' na zásobník bez nové zarážky (zarážka je
       // před '(' )
-      expr_stack_push(&stack, ITEM_TERMINAL, *current_token, 0);
+      expr_stack_push(&stack, ITEM_TERMINAL, *current_token, 0, NULL);
       bracket--;
       *current_token = expr_get_next_token();
       break;
@@ -452,5 +455,7 @@ void parse_expression(Token *current_token) {
       break;
     }
   }
-  expr_stack_free(&stack);
+    ASTNode *result = expr_stack_top(&stack)->node;
+    expr_stack_free(&stack);
+    return result;
 }

@@ -49,7 +49,7 @@ int string_reset(DynamicString *s) {
  */
 int string_add_character(DynamicString *s, char c) {
   if (s->capacity <= s->length + 1) { // kontrola dostatečné kapacity
-    s->capacity = s->capacity * 2; // zvětšní kapacity v případě nedostatku
+    s->capacity = s->capacity * 2;    // zvětšní kapacity v případě nedostatku
     char *string_temp = realloc(s->str, s->capacity);
     if (string_temp == NULL) {
       return -1;
