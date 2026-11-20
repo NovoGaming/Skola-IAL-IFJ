@@ -4,6 +4,7 @@
  * Autor:   Samuel Zubák (xzubaks00)
  */
 #include "AST.h"
+#include "lexer.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -258,3 +259,52 @@ ASTNode *ast_new_while(ASTNode *cond, ASTNode *body){
     return node;
 }
 
+void ast_append(ASTNode **head, ASTNode *new_node){
+    if (head == NULL || new_node == NULL) {
+        return;
+
+    }
+
+    if (*head == NULL) {
+        *head = new_node;
+        return;
+
+    }
+
+    ASTNode *current = *head;
+    while (current->next != NULL){
+        current = current->next;
+    }
+
+    current->next = new_node;
+}
+
+ASTDataType ast_token_to_type(TokenType token_type){
+    switch (token_type) {
+        case TOKEN_KW_TYPE_INT:
+            return DATA_TYPE_INT;
+
+        case TOKEN_KW_TYPE_DOUBLE:
+            return DATA_TYPE_DOUBLE;
+
+        case TOKEN_KW_TYPE_STRING:
+            return DATA_TYPE_STRING;
+
+        case TOKEN_KW_TYPE_UNIT:
+            return DATA_TYPE_UNIT;
+
+        default:
+            return DATA_TYPE_EMPTY;
+    }
+
+}
+
+void ast_free(ASTNode *node){
+    ASTNode *next;
+
+    while (node != NULL) {
+        next = node->next;
+        free(node);
+        node = next;
+    }
+}
