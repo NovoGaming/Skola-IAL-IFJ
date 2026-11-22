@@ -1,4 +1,4 @@
-/**
+/*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
  */
@@ -101,7 +101,7 @@ TokenType is_token_kw(char *str) {
 
 // Hlavní funkce
 // Vrací token, v případě chyby exit(1)
-Token get_next_token() {
+Token get_next_token(void) {
   static DynamicString word = {NULL, 0, 0};
   string_reset(&word);
 

@@ -2,8 +2,11 @@
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
  */
-#include "Lexer/lexer.h"
+#include "parser.h"
+#include "AST.h"
 #include "expression.h"
+#include "lexer.h"
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +31,19 @@ void error_exit(int num) {
 
   free(stream_ptr->tokens);
   exit(num);
+}
+
+/*
+- Kontrola alokace
+- Parametr *node -> uzel který chceme kontrolovat
+- Vrací uzel v případě úspechu, 99 naopak
+*/
+static ASTNode *check_alloc(ASTNode *node) {
+  if (node == NULL) {
+    fprintf(stderr, "Chyba alokace AST\n");
+    error_exit(99);
+  }
+  return node;
 }
 
 /*
@@ -64,19 +80,21 @@ void expect(TokenType expected) {
 }
 
 /*
- * Ověří, že aktuální token je identifikátor a UVOLNÍ HO (rozdíl oproti
+ * Ověří, že aktuální token je identifikátor a vrátí hodnotu (rozdíl oproti
  * expect()) Při neshodě ukončí překlad se syntaktickou chybou 2.
  */
-void expect_identifier() {
-  if (current_token.type == TOKEN_IDENTIFIER) {
-    free(current_token.attribute.s_val);
-    advance();
+char *expect_identifier() {
+  char *string = NULL;
 
+  if (current_token.type == TOKEN_IDENTIFIER) {
+    string = current_token.attribute.s_val;
+    advance();
   } else {
     fprintf(stderr, "Neocekavany token:%d (ocekavany:Token_IDENTIFIER)\n",
             current_token.type);
     error_exit(2);
   }
+  return string;
 }
 
 /*
@@ -144,30 +162,35 @@ Token expr_get_next_token() {
 }
 
 /*
- * Zpracuje seznam formálních parametrů v hlavičce funkce uvnitř závorek
+ * Zpracuje seznam parametrů v hlavičce funkce uvnitř závorek
  * '(...)'. Očekávaný tvar jednoho parametru: "id: DatovýTyp", oddělené čárkou.
  * Povoluje prázdný seznam i koncovou čárku bezprostředně před ')'.
  */
-void parse_params() {
+ASTNode *parse_params() {
   // Prázdný seznam parametrů -> rovnou vracíme řízení volajícímu
   if (current_token.type == TOKEN_RBRAC) {
-    return;
+    return NULL;
   }
+
+  ASTDataType type;
+  ASTNode *head = NULL;
+  ASTNode *temp = NULL;
 
   while (1) {
 
-    expect_identifier(); // Jméno parametru
-    expect(TOKEN_COLON); // očekáváme :
+    char *name = expect_identifier(); // Jméno parametru
+    expect(TOKEN_COLON);              // očekáváme :
 
     // za : musí následovat int/string/double/unit
-    if (current_token.type == TOKEN_KW_TYPE_INT ||
-        current_token.type == TOKEN_KW_TYPE_STRING ||
-        current_token.type == TOKEN_KW_TYPE_DOUBLE ||
-        current_token.type == TOKEN_KW_TYPE_UNIT) {
-
+    type = ast_token_to_type(current_token.type);
+    if (type != DATA_TYPE_EMPTY) {
+      temp = check_alloc(ast_new_param(name, type));
+      free(name);
+      ast_append(&head, temp);
       advance();
 
     } else {
+      free(name);
       fprintf(stderr, "Neocekavany token:%d (ocekavany:datový typ)\n",
               current_token.type);
       error_exit(2);
@@ -184,6 +207,8 @@ void parse_params() {
       break;
     }
   }
+  
+  return head;
 }
 
 /*
@@ -194,15 +219,23 @@ void parse_params() {
  *   - String
  *   - Unit
  */
-void parse_call_args() {
+ASTNode *parse_call_args() {
   if (current_token.type == TOKEN_RBRAC) { // v případě prázdné funkce
-    return;
+    return NULL;
   }
+
+  ASTNode *head = NULL;
+  ASTNode *temp = NULL;
+  char *name;
+  TokenType op;
+  int i_value;
+  double d_value;
 
   while (1) {
     // Číselný literál s unárním znaménkem (např. -5)
     if (current_token.type == TOKEN_OP_MINUS ||
         current_token.type == TOKEN_OP_PLUS) {
+          op = current_token.type;
       advance();
       if (current_token.type != TOKEN_LIT_INT &&
           current_token.type != TOKEN_LIT_DOUBLE) {
@@ -210,28 +243,66 @@ void parse_call_args() {
                 "Chyba 2: Za unarnim znamenkem v argumentu musi byt cislo\n");
         error_exit(2);
       }
+      switch (current_token.type) {
+        case TOKEN_LIT_INT:
+          i_value = current_token.attribute.i_val;
+          temp = check_alloc(ast_new_un_op(op, check_alloc(ast_new_int(i_value))));
+          break;
+        case TOKEN_LIT_DOUBLE:
+          d_value = current_token.attribute.d_val;
+          temp = check_alloc(ast_new_un_op(op, check_alloc(ast_new_double(d_value))));
+          break;
+        default:
+          break;
+      }
       advance();
+
       // String nebo identifikátor proměnné
     } else if (current_token.type == TOKEN_LIT_STRING ||
                current_token.type == TOKEN_IDENTIFIER) {
-      free(current_token.attribute.s_val);
-      advance();
+                name = current_token.attribute.s_val;
+                switch (current_token.type) {
+                  case TOKEN_LIT_STRING:
+                    temp = check_alloc(ast_new_string(name));
+                    free(name);
+                    break;
+                  case TOKEN_IDENTIFIER:
+                    temp = check_alloc(ast_new_identifier(name));
+                    free(name);
+                    break;
+                  default:
+                    break;
+                }
+                advance();
 
       // Kladný číselný literál (Int / Double)
     } else if (current_token.type == TOKEN_LIT_DOUBLE ||
                current_token.type == TOKEN_LIT_INT) {
-      advance();
+                switch (current_token.type) {
+                  case TOKEN_LIT_DOUBLE:
+                    d_value = current_token.attribute.d_val;
+                    temp = check_alloc(ast_new_double(d_value));
+                    break;
+                  case TOKEN_LIT_INT:
+                    i_value = current_token.attribute.i_val;
+                    temp = check_alloc(ast_new_int(i_value));
+                    break;
+                  default:
+                    break;
+                }
+                advance();
 
       // Literál hodnoty typu Unit: '()'
     } else if (current_token.type == TOKEN_LBRAC) {
       advance();
       expect(TOKEN_RBRAC);
+      temp = check_alloc(ast_new_unit());
 
     } else {
       fprintf(stderr, "Chyba 2: argument obsahuje výraz");
       error_exit(2);
     }
-
+    ast_append(&head, temp);
     // Konec seznamu argumentů, pokud nenásleduje čárka
     if (current_token.type != TOKEN_COMMA) {
       break;
@@ -242,6 +313,7 @@ void parse_call_args() {
       break;
     }
   }
+  return head;
 }
 
 /*
@@ -252,44 +324,56 @@ void parse_call_args() {
  *   - volání funkce: pokud je aktuální token ID a hned za ním následuje '('
  *   - obecný výraz:  ve všech ostatních případech
  */
-void parse_expression_or_call() {
+ASTNode *parse_expression_or_call() {
+  ASTNode *head = NULL;
+  char *name;
+
   if ((current_token.type == TOKEN_IDENTIFIER) &&
       (token_index < stream_ptr->length) &&
       stream_ptr->tokens[token_index].type == TOKEN_LBRAC) {
     // Větev pro volání funkce: id(argumenty)
-    free(current_token.attribute.s_val);
+    name = current_token.attribute.s_val;
     advance();
     expect(TOKEN_LBRAC);
-    parse_call_args();
+    head = check_alloc(ast_new_func_call(name, parse_call_args()));
+    free(name);
     expect(TOKEN_RBRAC);
 
   } else {
     // Větev pro obecný výraz
-    parse_expression(&current_token);
+    head = parse_expression(&current_token);
   }
-
   expect_statement_end();
+  return head;
 }
 
 /*
  * Zpracuje definici lokální proměnné:
  *   (val || var) id [: DatovýTyp] = výraz-nebo-volání
  */
-void parse_variable() {
-  advance(); // máme jistotu, že máme val/var, mmůžeme posunout
-  expect_identifier();
+ASTNode *parse_variable() {
+  ASTNode *head = NULL;
+  char* name;
+  ASTDataType type = DATA_TYPE_EMPTY;
+  bool isVar;
 
+  if (current_token.type == TOKEN_KW_VAR) {
+    isVar = 1;
+  }else {
+    isVar = 0;
+  }
+
+  advance(); // máme jistotu, že máme val/var, mmůžeme posunout
+  name = expect_identifier();
   // Nepovinná anotace typu za dvojtečkou
   if (current_token.type == TOKEN_COLON) {
     advance();
-    if (current_token.type == TOKEN_KW_TYPE_INT || // očekáván datový typ
-        current_token.type == TOKEN_KW_TYPE_STRING ||
-        current_token.type == TOKEN_KW_TYPE_DOUBLE ||
-        current_token.type == TOKEN_KW_TYPE_UNIT) {
+    type = ast_token_to_type(current_token.type);
+    if (type != DATA_TYPE_EMPTY) {
 
       advance();
-
     } else {
+      free(name);
       fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n",
               current_token.type);
       error_exit(2);
@@ -298,7 +382,9 @@ void parse_variable() {
 
   expect(TOKEN_OP_ASSIGN); // poviné "="
 
-  parse_expression_or_call();
+  head = check_alloc(ast_new_var_decl(isVar, name, type, parse_expression_or_call()));
+  free(name);
+  return head;
 }
 
 /*
@@ -309,48 +395,58 @@ void parse_variable() {
  *   2. Příkaz přiřazení ("x = výraz-nebo-volání") -> za ID je '='
  *   3. Samostatné volání funkce ("foo(arg1, arg2)") -> za ID je '('
  */
-void parse_assignment_or_call() {
+ASTNode *parse_assignment_or_call() {
+  ASTNode *head = NULL;
+  char *name;
 
   // Pokud za identifikátorem nenásleduje '(' ani '=' -> samostatně stojící
   // výraz
   if (token_index < stream_ptr->length &&
       stream_ptr->tokens[token_index].type != TOKEN_LBRAC &&
       stream_ptr->tokens[token_index].type != TOKEN_OP_ASSIGN) {
-    parse_expression(&current_token);
+    head = parse_expression(&current_token);
     expect_statement_end();
 
   } else {
 
-    expect_identifier(); // máme jistotu ID
+    name = expect_identifier(); // máme jistotu ID
 
     switch (current_token.type) {
     // Větev pro přiřazení hodnoty do proměnné: id = ...
     case TOKEN_OP_ASSIGN:
       advance();
-      parse_expression_or_call();
+      head = check_alloc(ast_new_assign(name, parse_expression_or_call()));
+      free(name);
       break;
 
     // Větev pro volání funkce: id(...)
     case TOKEN_LBRAC:
       advance();
-      parse_call_args();
+      head = check_alloc(ast_new_func_call(name, parse_call_args()));
+      free(name);
       expect(TOKEN_RBRAC);
       expect_statement_end();
       break;
 
     default:
+      free(name);
       fprintf(stderr, "Neocekavany token:%d (ocekavany: (/=)\n",
               current_token.type);
       error_exit(2);
     }
   }
+  return head;
 }
 
 /*
  * Zpracuje odsazený blok příkazů
  * Cyklus běží, dokud nenarazí na konec bloku nebo konec souboru
  */
-void parse_block() {
+ASTNode *parse_block() {
+  ASTNode *head = NULL;
+  ASTNode *temp = NULL;
+  ASTNode *body_temp = NULL;
+
 
   while (current_token.type != TOKEN_BLOCK_END &&
          current_token.type != TOKEN_EOF) {
@@ -360,28 +456,28 @@ void parse_block() {
     case TOKEN_EOL:
     case TOKEN_SEMICOLON:
       advance();
-      break;
+      continue;
 
     // pro tokeny Var/Val se řeší deklarace
     case TOKEN_KW_VAL:
     case TOKEN_KW_VAR:
-      parse_variable();
+      temp = parse_variable();
       break;
 
     // pro tokeny ID se řeší přiřazení/volání funkce
     case TOKEN_IDENTIFIER:
-      parse_assignment_or_call();
+      temp = parse_assignment_or_call();
       break;
 
     // Podmíněnka: if <podmínka> then <EOL> <blok> else <EOL> <blok>
     case TOKEN_KW_IF:
       advance();
-      parse_expression(&current_token); // Podmínka (relační výraz)
+      temp = parse_expression(&current_token); // Podmínka (relační výraz)
       expect(TOKEN_KW_THEN);
       expect(TOKEN_EOL);
       skip_EOL();
       expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku then
-      parse_block();
+      body_temp = parse_block();
       expect(TOKEN_BLOCK_END); // Konec then
 
       skip_EOL();
@@ -389,19 +485,20 @@ void parse_block() {
       expect(TOKEN_EOL);
       skip_EOL();
       expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku else
-      parse_block();
+      temp = check_alloc(ast_new_if(temp, body_temp, parse_block()));
       expect(TOKEN_BLOCK_END); // Konec else
       break;
 
     // Cyklus while: while <podmínka> do <EOL> <blok>
     case TOKEN_KW_WHILE:
       advance();
-      parse_expression(&current_token); // Podmínka cyklu
+      temp = parse_expression(&current_token); // Podmínka cyklu
       expect(TOKEN_KW_DO);
       expect(TOKEN_EOL);
       skip_EOL();
       expect(TOKEN_BLOCK_START); // Začátek odsazeného těla cyklu
-      parse_block();
+      body_temp = parse_block();
+      temp = check_alloc(ast_new_while(temp, body_temp));
       expect(TOKEN_BLOCK_END); // Konec těla cyklu
       break;
 
@@ -410,10 +507,11 @@ void parse_block() {
       advance();
       if (current_token.type == TOKEN_EOL ||
           current_token.type == TOKEN_SEMICOLON) {
+            temp = check_alloc(ast_new_return(NULL));
         advance();
         break;
       } else {
-        parse_expression_or_call();
+        temp = check_alloc(ast_new_return(parse_expression_or_call()));
         break;
       }
 
@@ -425,7 +523,7 @@ void parse_block() {
     case TOKEN_LIT_INT:
     case TOKEN_LIT_DOUBLE:
     case TOKEN_LIT_STRING:
-      parse_expression(&current_token);
+      temp = parse_expression(&current_token);
       expect_statement_end();
       break;
 
@@ -434,32 +532,39 @@ void parse_block() {
               current_token.type);
       error_exit(2);
     }
+    ast_append(&head, temp);
   }
+  return head;
 }
 
 /*
  * Zpracuje definici funkce
  *   - jednořádková:  def id(parametry) [: typ] = výraz-nebo-volání
  *   - víceřádková:   def id(parametry) [: typ] = <EOL> <odsazený-blok>
+ *  Parametr ismain -> příznak zda se jedná o @main
  */
-void parse_function() {
+ASTNode *parse_function(bool ismain) {
+  ASTNode *node = NULL;
+  ASTNode *params = NULL;
+  ASTDataType type = DATA_TYPE_EMPTY;
+  char *name;
+
   expect(TOKEN_KW_DEF); // očekáváme DEF
 
-  expect_identifier();
+  name = expect_identifier();
   expect(TOKEN_LBRAC); // očekáváme (
-  parse_params();
+  params = parse_params();
   expect(TOKEN_RBRAC); // očekáváme )
 
   // za závorkou může, ALE NEMUSÍ následovat : a typ funkce
   if (current_token.type == TOKEN_COLON) {
     advance();
-    if (current_token.type == TOKEN_KW_TYPE_INT ||
-        current_token.type == TOKEN_KW_TYPE_STRING ||
-        current_token.type == TOKEN_KW_TYPE_DOUBLE ||
-        current_token.type == TOKEN_KW_TYPE_UNIT) {
-
+    type = ast_token_to_type(current_token.type);
+    if (type != DATA_TYPE_EMPTY) {
+      
       advance();
     } else { // pokud je : musí následovat typ funkce
+      free(name);
       fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n",
               current_token.type);
       error_exit(2);
@@ -475,12 +580,15 @@ void parse_function() {
     advance();
     skip_EOL();
     expect(TOKEN_BLOCK_START);
-    parse_block();
+    node = check_alloc(ast_new_func_def(name, ismain, 0, params, type, parse_block()));
+    free(name);
     expect(TOKEN_BLOCK_END);
 
   } else {
-    parse_expression_or_call();
+    node = check_alloc(ast_new_func_def(name, ismain, 1, params, type, parse_expression_or_call()));
+    free(name);
   }
+  return node;
 }
 
 /*
@@ -489,7 +597,9 @@ void parse_function() {
  * (vstupní funkce může být uvozena anotací @main na stejném nebo předchozím
  * řádku).
  */
-void parse_program() {
+ASTNode *parse_program() {
+  ASTNode *head = NULL;
+  
   parse_prolog();
 
   while (current_token.type != TOKEN_EOF) {
@@ -509,7 +619,7 @@ void parse_program() {
         // '@main' může být na samostatném řádku před 'def'
         skip_EOL();
         if (current_token.type == TOKEN_KW_DEF) {
-          parse_function();
+          ast_append(&head, parse_function(1));
         } else {
           fprintf(stderr, "Ocekavan 'def' za '@main'\n");
           error_exit(2);
@@ -522,7 +632,7 @@ void parse_program() {
       break;
 
     case TOKEN_KW_DEF:
-      parse_function();
+      ast_append(&head, parse_function(0));
       break;
 
     default:
@@ -530,6 +640,7 @@ void parse_program() {
       error_exit(2);
     }
   }
+  return check_alloc(ast_new_program(head));
 }
 
 /*
@@ -538,7 +649,7 @@ void parse_program() {
  * Vrací 0, pokud je celý vstupní program syntakticky platný; při chybě volá
  * error_exit().
  */
-int parse(TokenStream *stream) {
+ASTNode *parse(TokenStream *stream) {
   if (stream == NULL) {
     fprintf(stderr, "Parser dostal prázdný ukazatel\n");
     error_exit(99);
@@ -548,7 +659,7 @@ int parse(TokenStream *stream) {
   token_index = 0;
 
   advance();
-  parse_program();
+  return parse_program();
 
-  return 0;
+
 }

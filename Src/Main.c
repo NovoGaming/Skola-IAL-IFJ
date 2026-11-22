@@ -1,4 +1,4 @@
-#include "Lexer/lexer.h"
+#include "lexer.h"
 #include <stdio.h>
 #include <stdlib.h>
 // TODO: parser.h

@@ -1,4 +1,4 @@
-/**
+/*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
  */
@@ -80,7 +80,7 @@ typedef struct {
 } TokenStream;
 
 // Načte a vrací následující token ze vstupu
-Token get_next_token();
+Token get_next_token(void);
 
 // Opakovaně volá get_next_token dokud nenarazí na TOKEN_EOF
 int lexer(TokenStream *stream);

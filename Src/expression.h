@@ -5,7 +5,8 @@
 #ifndef EXPRESSION_H
 #define EXPRESSION_H
 
-#include "Lexer/lexer.h"
+#include "lexer.h"
+#include "AST.h"
 
 // Typ položky uložené na zásobníku precedenčního analyzátoru
 typedef enum {
@@ -20,6 +21,7 @@ typedef struct {
   StackItemType type; // Rozlišení terminál / neterminál / zarážka
   Token token;        // Token uložený v položce (pro ITEM_TERMINAL)
   int IsUnary; // Příznak 1, pokud je token unárním operátorem (+/-), jinak 0
+  ASTNode *node;    // Podstrom výrazu (pouze pro non-terminál)
 } StackItem;
 
 // Dynamický zásobník pro výrazy
@@ -41,9 +43,10 @@ void expr_stack_init(ExprStack *s);
  * parametr type -> Typ vkládané položky (terminál, neterminál, zarážka).
  * parametr token -> Hodnota tokenu (relevantní pro ITEM_TERMINAL).
  * parametr isUnary -> Příznak unárního operátoru (1 = unární, 0 = ostatní).
+ * parametr *node -> odkaz na uzel
  */
 void expr_stack_push(ExprStack *s, StackItemType type, Token token,
-                     int isUnary);
+                     int isUnary, ASTNode *node);
 
 /*
  * Odstraní vrcholovou položku ze zásobníku.
@@ -62,7 +65,7 @@ void expr_stack_free(ExprStack *s);
  * (advance) Implementováno v parser.c. Vrací nový aktuální token z proudu
  * tokenů.
  */
-Token expr_get_next_token();
+Token expr_get_next_token(void);
 
 /*
  * Vrátí ukazatel na vrcholovou položku zásobníku LIBOVOLNÉHO typu.
@@ -82,8 +85,9 @@ StackItem *expr_stack_top_terminal(ExprStack *s);
  * Provede syntaktickou analýzu výrazu.
  * Čte tokeny z parseru až po dosažení tokenu nepatřícího do výrazu (např. EOL,
  * then, do....). parametr current_token -> Ukazatel na aktuální token parseru
+ * Vrací odkaz na head node AST
  */
-void parse_expression(Token *current_token);
+ASTNode *parse_expression(Token *current_token);
 
 /*
  * Uvolní zbývající alokované zdroje a ukočí pomocí exit(num)
