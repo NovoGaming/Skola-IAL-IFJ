@@ -270,8 +270,12 @@ void reduce_rule(ExprStack *stack) {
     if (stack_used[0].type == ITEM_TERMINAL) {
       switch (stack_used[0].token.type) {
       case TOKEN_IDENTIFIER:
-        new_node = ast_new_identifier(stack_used[0].token.attribute.s_val);
-        free(stack_used[0].token.attribute.s_val);
+        if (stack_used[0].node != NULL) {
+          new_node = stack_used[0].node;
+        }else {
+          new_node = ast_new_identifier(stack_used[0].token.attribute.s_val);
+          free(stack_used[0].token.attribute.s_val);
+        }
         valid = 1;
         break;
 
@@ -454,14 +458,22 @@ ASTNode *parse_expression(Token *current_token) {
     PrecAction action = precedence_table[top_idx][input_idx];
     switch (action) {
     case SHIFT:
-        stack_insert_stop_mark(&stack);
-        expr_stack_push(&stack, ITEM_TERMINAL, *current_token,
-                        (input_idx == 0 || input_idx == 9) ? 1 : 0, NULL);
+      stack_insert_stop_mark(&stack);
+      ASTNode *call_node = NULL;
+      if (current_token->type == TOKEN_IDENTIFIER &&
+        expr_peek_next_token() == TOKEN_LBRAC) {
+        call_node = parse_func_call();
+        Token call_token = {0};
+        call_token.type = TOKEN_IDENTIFIER;
+        expr_stack_push(&stack, ITEM_TERMINAL, call_token, 0, call_node);
+      }else {
+        expr_stack_push(&stack, ITEM_TERMINAL, *current_token, (input_idx == 0 || input_idx == 9) ? 1 : 0, NULL);
         if (current_token->type == TOKEN_LBRAC) {
-            bracket++;
-        }
-        *current_token = expr_get_next_token();
-        break;
+          bracket++;
+      }
+      *current_token = expr_get_next_token();
+    }
+      break;
 
     case EQUAL:
       // Párování '(' a ')': přesun ')' na zásobník bez nové zarážky (zarážka je
