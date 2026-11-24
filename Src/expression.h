@@ -96,4 +96,9 @@ ASTNode *parse_expression(Token *current_token);
  */
 void error_exit(int num);
 
+TokenType expr_peek_next_token(void);
+
+
+ASTNode *parse_func_call(void);
+
 #endif

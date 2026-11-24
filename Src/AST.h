@@ -15,6 +15,7 @@ typedef enum {
   DATA_TYPE_INT,
   DATA_TYPE_STRING,
   DATA_TYPE_DOUBLE,
+  DATA_TYPE_BOOL,
   DATA_TYPE_UNIT
 } ASTDataType;
 
@@ -35,7 +36,9 @@ typedef enum {
   AST_LIT_INT,
   AST_LIT_STRING,
   AST_LIT_DOUBLE,
-  AST_LIT_UNIT
+  AST_LIT_UNIT,
+  AST_BOOL_TRUE,
+  AST_BOOL_FALSE
 } ASTNodeType;
 
 typedef struct ASTNode_tag ASTNode;
@@ -242,6 +245,12 @@ ASTNode *ast_new_bin_op(TokenType op, ASTNode *left, ASTNode *right);
  - Parametr *right -> ukazatel na pravou část výrazu
  */
 ASTNode *ast_new_un_op(TokenType op, ASTNode *right);
+
+/*
+ - Přidá nový uzel volání bool
+ - Parametr boolean -> pravdivostbí hodnota
+ */
+ASTNode *ast_new_bool(bool boolean);
 
 /*
  - Přidá nový uzel na konec seznamu sourozenců (přes ukazatel next)

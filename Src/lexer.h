@@ -17,6 +17,9 @@ typedef enum {
   TOKEN_KW_VAL,
   TOKEN_KW_VAR,
   TOKEN_KW_WHILE,
+  TOKEN_KW_TRUE,
+  TOKEN_KW_FALSE,
+  TOKEN_KW_BOOLEAN,
 
   // klíčová slova - datové typy
   TOKEN_KW_TYPE_DOUBLE,
@@ -36,10 +39,13 @@ typedef enum {
   TOKEN_OP_MINUS,
   TOKEN_OP_MUL,
   TOKEN_OP_DIV,
+  TOKEN_OP_AND,
+  TOKEN_OP_OR,
 
   // relační
   TOKEN_EQ,  // ==
   TOKEN_NEQ, // !=
+  TOKEN_NOT,
   TOKEN_LT,  // <
   TOKEN_GT,  // >
   TOKEN_LTE, // <=
