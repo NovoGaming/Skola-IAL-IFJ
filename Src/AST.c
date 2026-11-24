@@ -325,6 +325,9 @@ ASTDataType ast_token_to_type(TokenType token_type) {
   case TOKEN_KW_TYPE_UNIT:
     return DATA_TYPE_UNIT;
 
+  case TOKEN_KW_BOOLEAN:
+    return DATA_TYPE_BOOL;
+
   default:
     return DATA_TYPE_EMPTY;
   }

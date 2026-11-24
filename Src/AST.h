@@ -15,6 +15,7 @@ typedef enum {
   DATA_TYPE_INT,
   DATA_TYPE_STRING,
   DATA_TYPE_DOUBLE,
+  DATA_TYPE_BOOL,
   DATA_TYPE_UNIT
 } ASTDataType;
 

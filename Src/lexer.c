@@ -100,6 +100,8 @@ TokenType is_token_kw(char *str) {
     return TOKEN_KW_TRUE;
   if (strcmp(str, "false") == 0)
     return TOKEN_KW_FALSE;
+  if (strcmp(str, "Boolean") == 0)
+    return TOKEN_KW_BOOLEAN;
   return TOKEN_IDENTIFIER;
 }
 
@@ -586,8 +588,8 @@ Token get_next_token(void) {
         token.type = TOKEN_OP_OR;
         return token;
       }
-      exit(1);
       fprintf(stderr, "Za | nenásleduje další | \n");
+      exit(1);
 
     case '&':
       c = fgetc(stdin);
@@ -595,8 +597,8 @@ Token get_next_token(void) {
         token.type = TOKEN_OP_AND;
         return token;
       }
-      exit(1);
       fprintf(stderr, "Za & nenásleduje další & \n");
+      exit(1);
 
     // Před koncem souboru uzavřeme všechny otevřené odsazené bloky
     case EOF:

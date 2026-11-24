@@ -252,6 +252,7 @@ ASTNode *parse_call_args() {
           d_value = current_token.attribute.d_val;
           temp = check_alloc(ast_new_un_op(op, check_alloc(ast_new_double(d_value))));
           break;
+
         default:
           break;
       }
@@ -298,7 +299,13 @@ ASTNode *parse_call_args() {
       expect(TOKEN_RBRAC);
       temp = check_alloc(ast_new_unit());
 
-    } else {
+    
+    } else if ((current_token.type == TOKEN_KW_TRUE ||
+               current_token.type == TOKEN_KW_FALSE)) {
+                temp = check_alloc(ast_new_bool(current_token.type == TOKEN_KW_TRUE));
+                advance();
+
+    }else {
       fprintf(stderr, "Chyba 2: argument obsahuje výraz");
       error_exit(2);
     }
@@ -439,6 +446,44 @@ ASTNode *parse_assignment_or_call() {
 }
 
 /*
+ * Zpracuje funkci if
+ * Rozlišuje zda je fe funkci else nebo else if a rekurzivně se kdyžtak volá
+ */
+ASTNode *parse_if() {
+      ASTNode *head = NULL;
+      ASTNode *cond = NULL;
+      ASTNode *body_temp = NULL;
+      ASTNode *else_temp = NULL;
+
+      advance();
+      cond = parse_expression(&current_token); // Podmínka (relační výraz)
+      expect(TOKEN_KW_THEN);
+      expect(TOKEN_EOL);
+      skip_EOL();
+      expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku then
+      body_temp = parse_block();
+      expect(TOKEN_BLOCK_END); // Konec then
+
+      skip_EOL();
+
+      if (current_token.type == TOKEN_KW_ELSE) {
+        advance();
+        if (current_token.type == TOKEN_KW_IF) { // větev "else if"
+          else_temp = parse_if();
+        } else {                                 // klasické "else"
+          expect(TOKEN_EOL);
+          skip_EOL();
+          expect(TOKEN_BLOCK_START);
+          else_temp = parse_block();
+          expect(TOKEN_BLOCK_END);
+        }
+      }
+
+      head = check_alloc(ast_new_if(cond, body_temp, else_temp));
+      return head;
+}
+
+/*
  * Zpracuje odsazený blok příkazů
  * Cyklus běží, dokud nenarazí na konec bloku nebo konec souboru
  */
@@ -471,22 +516,7 @@ ASTNode *parse_block() {
 
     // Podmíněnka: if <podmínka> then <EOL> <blok> else <EOL> <blok>
     case TOKEN_KW_IF:
-      advance();
-      temp = parse_expression(&current_token); // Podmínka (relační výraz)
-      expect(TOKEN_KW_THEN);
-      expect(TOKEN_EOL);
-      skip_EOL();
-      expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku then
-      body_temp = parse_block();
-      expect(TOKEN_BLOCK_END); // Konec then
-
-      skip_EOL();
-      expect(TOKEN_KW_ELSE); // Else na stejné úrovni odsazení
-      expect(TOKEN_EOL);
-      skip_EOL();
-      expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku else
-      temp = check_alloc(ast_new_if(temp, body_temp, parse_block()));
-      expect(TOKEN_BLOCK_END); // Konec else
+      temp = parse_if();
       break;
 
     // Cyklus while: while <podmínka> do <EOL> <blok>
@@ -523,6 +553,9 @@ ASTNode *parse_block() {
     case TOKEN_LIT_INT:
     case TOKEN_LIT_DOUBLE:
     case TOKEN_LIT_STRING:
+    case TOKEN_KW_TRUE:
+    case TOKEN_KW_FALSE:
+    case TOKEN_NOT:
       temp = parse_expression(&current_token);
       expect_statement_end();
       break;

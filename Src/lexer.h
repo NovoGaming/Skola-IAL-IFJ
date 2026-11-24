@@ -19,6 +19,7 @@ typedef enum {
   TOKEN_KW_WHILE,
   TOKEN_KW_TRUE,
   TOKEN_KW_FALSE,
+  TOKEN_KW_BOOLEAN,
 
   // klíčová slova - datové typy
   TOKEN_KW_TYPE_DOUBLE,
