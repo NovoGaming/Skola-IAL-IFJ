@@ -1,6 +1,6 @@
-#include "lexer.h"
 #include "AST.h"
 #include "Semantic/semantic.h"
+#include "lexer.h"
 #include "parser.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +15,7 @@
 int main(int argc, char **argv) {
   TokenStream tokstr;
   (void)lexer(&tokstr); // Returns 0 or exits
-  ASTNode * nd = parse(&tokstr);
+  ASTNode *nd = parse(&tokstr);
   checkSemantics(nd);
   // TODO:
   printf("Source code is valid.\r\n");
