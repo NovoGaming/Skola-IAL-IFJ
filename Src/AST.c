@@ -277,6 +277,22 @@ ASTNode *ast_new_while(ASTNode *cond, ASTNode *body) {
   return node;
 }
 
+ASTNode * ast_new_bool(bool boolean){
+  ASTNode *node;
+
+  if (boolean) {
+    node = ast_alloc_node(AST_BOOL_TRUE);
+      if (node == NULL)
+        return NULL;
+  }else {
+    node = ast_alloc_node(AST_BOOL_FALSE);
+      if (node == NULL)
+        return NULL;
+  }
+
+  return node;
+}
+
 void ast_append(ASTNode **head, ASTNode *new_node) {
   if (head == NULL || new_node == NULL) {
     return;
@@ -384,6 +400,10 @@ void ast_free(ASTNode *node) {
     case AST_WHILE:
       ast_free(node->data.while_stmt.body);
       ast_free(node->data.while_stmt.cond);
+      break;
+
+    case AST_BOOL_FALSE:
+    case AST_BOOL_TRUE:
       break;
     }
 
