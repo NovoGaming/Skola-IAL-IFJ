@@ -52,7 +52,9 @@ int string_add_character(DynamicString *s, char c) {
     s->capacity = s->capacity * 2;    // zvětšní kapacity v případě nedostatku
     char *string_temp = realloc(s->str, s->capacity);
     if (string_temp == NULL) {
-      return -1;
+      free(s->str);
+      fprintf(stderr, "Chyba realokace paměti\n");
+      exit(99);
     }
     s->str = string_temp;
   }
