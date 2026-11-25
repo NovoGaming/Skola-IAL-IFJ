@@ -80,7 +80,7 @@ void set_verbosity(int verbosity);
 //  char* format: fprintf format zpravy.
 //  ...: argumenty pro fprintf
 //TODO: pridat varovani printf vararg
-void print_message(int retcode,int level,char* format,...);
+void print_message(int retcode,int level,const char* format,...);
 
 
 //Chybove hlasky:

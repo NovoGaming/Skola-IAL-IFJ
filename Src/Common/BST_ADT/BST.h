@@ -7,7 +7,7 @@
 
 #endif //SKOLA_IAL_IFJ_BST_H
 
-
+// tree header, no data shown/needed to the user
 typedef struct BST Bst;
 
 ///////////////////////////////////

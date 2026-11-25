@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+// tree node structure
 typedef struct BST_Node {
     void* key;
     void* data;
@@ -15,7 +16,7 @@ typedef struct BST_Node {
     struct BST_Node *left, *right;
 }BST_Node;
 
-
+// tree header structure, it is exposed in BST.h
 struct BST {
     int (*compare)(const void* ,const void*);
     struct BST_Node* root;
@@ -25,6 +26,7 @@ struct BST {
 ///                    inner functions                     ///
 //////////////////////////////////////////////////////////////
 
+// guess what! It creates a new node. Or terminates the whole program.
 static BST_Node* create_node(void* key, void* data) {
     if (key == NULL) {
         DEBUG_ERR("create_node: invalid key");
@@ -33,8 +35,7 @@ static BST_Node* create_node(void* key, void* data) {
 
     BST_Node* new_node = (BST_Node*)malloc(sizeof(BST_Node));
     if (new_node == NULL) {
-        DEBUG_ERR("create_node: malloc failed");
-        return NULL;
+        error_compilation("BST malloc failed");
     }
 
     new_node->key = key;
@@ -46,6 +47,86 @@ static BST_Node* create_node(void* key, void* data) {
     return new_node;
 }
 
+// returns nodes height
+static int get_node_height(BST_Node* node) {
+    return node == NULL ? 0 : node->height;
+}
+
+// Updates nodes height
+static void balance_node_height(BST_Node* node) {
+    int hl = get_node_height(node->left);
+    int hr = get_node_height(node->right);
+    if (hl > hr) {
+        node->height = hl + 1;
+    } else {
+        node->height = hr + 1;
+    }
+}
+
+
+// handle LL in balance (right rotation)
+static BST_Node* LL_node_rotate(BST_Node* node) {
+    BST_Node* child = node->left;
+    BST_Node* leaf = child->right;
+
+    child->right = node;
+    node->left = leaf;
+
+    balance_node_height(node);
+    balance_node_height(child);
+
+    return child;
+}
+// handle RR in balance (right rotation)
+static BST_Node* RR_node_rotate(BST_Node* node) {
+    BST_Node* child = node->right;
+    BST_Node* leaf = child->left;
+
+    child->left = node;
+    node->right = leaf;
+
+    balance_node_height(node);
+    balance_node_height(child);
+
+    return child;
+}
+
+// handle LR in balance (left-right rotation)
+static BST_Node* LR_node_rotate(BST_Node* node) {
+    node->left = RR_node_rotate(node->left);
+    return LL_node_rotate(node);
+}
+// handle RL in balance (right-left rotation)
+static BST_Node* RL_node_rotate(BST_Node* node) {
+    node->right = LL_node_rotate(node->right);
+    return RR_node_rotate(node);
+}
+
+//Balance function, takes subtree and balances it.
+//return subtrees new root node
+// REQUIRES subtrees height updated before running
+static BST_Node* balance_node(BST_Node* node) {
+
+    int balance = get_node_height(node->right) - get_node_height(node->left);
+    if (balance > 1) {
+        balance = get_node_height(node->right->right) - get_node_height(node->right->left);
+        if (balance >= 0) {
+            return RR_node_rotate(node);
+        }else {
+            return RL_node_rotate(node);
+        }
+    }
+    if (balance < -1) {
+        balance = get_node_height(node->left->right) - get_node_height(node->left->left);
+        if (balance > 0) {
+            return LR_node_rotate(node);
+        }else {
+            return LL_node_rotate(node);
+        }
+    }
+
+    return node;
+}
 
 // recursive insert of node into existing tree.
 //  root => tree with valid compare function pointer
@@ -57,14 +138,6 @@ static BST_Node* create_node(void* key, void* data) {
 //  old elements data will be freed and replaced by new elements data!!!
 //
 static BST_Node* insert_node(const Bst* root, BST_Node* node, void* key, void* data) {
-    if (root == NULL) {
-        DEBUG_ERR("insert_node: no root");
-        return NULL;
-    }
-    if (key == NULL) {
-        DEBUG_ERR("insert_node: no key");
-        return NULL;
-    }
 
     if (node == NULL) {
         return create_node(key, data);
@@ -80,8 +153,14 @@ static BST_Node* insert_node(const Bst* root, BST_Node* node, void* key, void* d
             node->data = data;
         }
     }
-    return node;
+
+    balance_node_height(node);
+
+
+    return balance_node(node);
 }
+
+
 
 
 
@@ -158,5 +237,5 @@ void* BST_find(Bst* tree, void* key) {
         DEBUG_INFO("BST_find: no root node found");
         return NULL;
     }
-    return NULL //TODO
+    return NULL; //TODO
 }
