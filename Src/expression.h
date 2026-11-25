@@ -5,8 +5,8 @@
 #ifndef EXPRESSION_H
 #define EXPRESSION_H
 
-#include "lexer.h"
 #include "AST.h"
+#include "lexer.h"
 
 // Typ položky uložené na zásobníku precedenčního analyzátoru
 typedef enum {
@@ -20,8 +20,8 @@ typedef enum {
 typedef struct {
   StackItemType type; // Rozlišení terminál / neterminál / zarážka
   Token token;        // Token uložený v položce (pro ITEM_TERMINAL)
-  int IsUnary; // Příznak 1, pokud je token unárním operátorem (+/-), jinak 0
-  ASTNode *node;    // Podstrom výrazu (pouze pro non-terminál)
+  int IsUnary;   // Příznak 1, pokud je token unárním operátorem (+/-), jinak 0
+  ASTNode *node; // Podstrom výrazu (pouze pro non-terminál)
 } StackItem;
 
 // Dynamický zásobník pro výrazy
@@ -45,8 +45,8 @@ void expr_stack_init(ExprStack *s);
  * parametr isUnary -> Příznak unárního operátoru (1 = unární, 0 = ostatní).
  * parametr *node -> odkaz na uzel
  */
-void expr_stack_push(ExprStack *s, StackItemType type, Token token,
-                     int isUnary, ASTNode *node);
+void expr_stack_push(ExprStack *s, StackItemType type, Token token, int isUnary,
+                     ASTNode *node);
 
 /*
  * Odstraní vrcholovou položku ze zásobníku.
@@ -97,7 +97,6 @@ ASTNode *parse_expression(Token *current_token);
 void error_exit(int num);
 
 TokenType expr_peek_next_token(void);
-
 
 ASTNode *parse_func_call(void);
 

@@ -29,8 +29,8 @@ void expr_stack_init(ExprStack *s) {
  * parametr token -> Hodnota tokenu (relevantní pro ITEM_TERMINAL).
  * parametr isUnary -> Příznak unárního operátoru (1 = unární, 0 = ostatní).
  */
-void expr_stack_push(ExprStack *s, StackItemType type, Token token,
-                     int isUnary, ASTNode *node) {
+void expr_stack_push(ExprStack *s, StackItemType type, Token token, int isUnary,
+                     ASTNode *node) {
   if (s->top_index + 1 >= s->capacity) { // pokud je navržená kapaicta, navýší
                                          // se
     s->capacity *= 2;
@@ -170,20 +170,43 @@ int get_op_index(TokenType type) {
 // Precedenční tabulka: řádek = nejvyšší terminál na zásobníku, sloupec =
 // vstupní token
 int precedence_table[12][12] = {
-    //                  u-          */          +-         rel          eq          id          (           )           $           !       &&      ||
-    /* u- */ {SHIFT,  REDUCE, REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* / * */{SHIFT,  REDUCE, REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* +- */ {SHIFT,  SHIFT,  REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* rel*/ {SHIFT,  SHIFT,  SHIFT,  ERROR,  REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* eq */ {SHIFT,  SHIFT,  SHIFT,  SHIFT,  ERROR,  SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* id */ {ERROR,  REDUCE, REDUCE, REDUCE, REDUCE, ERROR,  ERROR,  REDUCE, REDUCE, ERROR,  REDUCE, REDUCE},
-    /* (  */ {SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  EQUAL,  ERROR,  SHIFT,  SHIFT,  SHIFT},
-    /* )  */ {ERROR,  REDUCE, REDUCE, REDUCE, REDUCE, ERROR,  ERROR,  REDUCE, REDUCE, ERROR,  REDUCE, REDUCE},
-    /* $  */ {SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  ERROR,  ERROR,  SHIFT,  SHIFT,  SHIFT},
-    /* !  */ {SHIFT,  REDUCE, REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* && */{SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* || */{SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE}
-};
+    //                  u-          */          +-         rel          eq id (
+    //                  )           $           !       &&      ||
+    /* u- */ {SHIFT, REDUCE, REDUCE, REDUCE, REDUCE, SHIFT, SHIFT, REDUCE,
+              REDUCE, SHIFT, REDUCE, REDUCE},
+    /* / * */
+    {SHIFT, REDUCE, REDUCE, REDUCE, REDUCE, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* +- */
+    {SHIFT, SHIFT, REDUCE, REDUCE, REDUCE, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* rel*/
+    {SHIFT, SHIFT, SHIFT, ERROR, REDUCE, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* eq */
+    {SHIFT, SHIFT, SHIFT, SHIFT, ERROR, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* id */
+    {ERROR, REDUCE, REDUCE, REDUCE, REDUCE, ERROR, ERROR, REDUCE, REDUCE, ERROR,
+     REDUCE, REDUCE},
+    /* (  */
+    {SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, EQUAL, ERROR, SHIFT,
+     SHIFT, SHIFT},
+    /* )  */
+    {ERROR, REDUCE, REDUCE, REDUCE, REDUCE, ERROR, ERROR, REDUCE, REDUCE, ERROR,
+     REDUCE, REDUCE},
+    /* $  */
+    {SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, ERROR, ERROR, SHIFT,
+     SHIFT, SHIFT},
+    /* !  */
+    {SHIFT, REDUCE, REDUCE, REDUCE, REDUCE, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* && */
+    {SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* || */
+    {SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     SHIFT, REDUCE}};
 
 /*
  * Vloží zarážku (ITEM_STOP_MARK) nad nejvyšší terminál na zásobníku.
@@ -272,7 +295,7 @@ void reduce_rule(ExprStack *stack) {
       case TOKEN_IDENTIFIER:
         if (stack_used[0].node != NULL) {
           new_node = stack_used[0].node;
-        }else {
+        } else {
           new_node = ast_new_identifier(stack_used[0].token.attribute.s_val);
           free(stack_used[0].token.attribute.s_val);
         }
@@ -355,7 +378,8 @@ void reduce_rule(ExprStack *stack) {
       case TOKEN_OP_AND:
       case TOKEN_OP_OR:
         // E op E
-        new_node = ast_new_bin_op(stack_used[1].token.type,stack_used[2].node,stack_used[0].node);
+        new_node = ast_new_bin_op(stack_used[1].token.type, stack_used[2].node,
+                                  stack_used[0].node);
         valid = 1;
         break;
 
@@ -461,18 +485,19 @@ ASTNode *parse_expression(Token *current_token) {
       stack_insert_stop_mark(&stack);
       ASTNode *call_node = NULL;
       if (current_token->type == TOKEN_IDENTIFIER &&
-        expr_peek_next_token() == TOKEN_LBRAC) {
+          expr_peek_next_token() == TOKEN_LBRAC) {
         call_node = parse_func_call();
         Token call_token = {0};
         call_token.type = TOKEN_IDENTIFIER;
         expr_stack_push(&stack, ITEM_TERMINAL, call_token, 0, call_node);
-      }else {
-        expr_stack_push(&stack, ITEM_TERMINAL, *current_token, (input_idx == 0 || input_idx == 9) ? 1 : 0, NULL);
+      } else {
+        expr_stack_push(&stack, ITEM_TERMINAL, *current_token,
+                        (input_idx == 0 || input_idx == 9) ? 1 : 0, NULL);
         if (current_token->type == TOKEN_LBRAC) {
           bracket++;
+        }
+        *current_token = expr_get_next_token();
       }
-      *current_token = expr_get_next_token();
-    }
       break;
 
     case EQUAL:
@@ -495,7 +520,7 @@ ASTNode *parse_expression(Token *current_token) {
       break;
     }
   }
-    ASTNode *result = expr_stack_top(&stack)->node;
-    expr_stack_free(&stack);
-    return result;
+  ASTNode *result = expr_stack_top(&stack)->node;
+  expr_stack_free(&stack);
+  return result;
 }

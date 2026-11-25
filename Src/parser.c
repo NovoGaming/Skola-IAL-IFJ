@@ -207,14 +207,15 @@ ASTNode *parse_params(void) {
       break;
     }
   }
-  
+
   return head;
 }
 
 /*
- * Funkce, která vrací typ tokenu na příštím indexu, nebo EOF pokud je na konci souboru
+ * Funkce, která vrací typ tokenu na příštím indexu, nebo EOF pokud je na konci
+ * souboru
  */
-TokenType expr_peek_next_token(void){
+TokenType expr_peek_next_token(void) {
   if (token_index < stream_ptr->length) {
     return stream_ptr->tokens[token_index].type;
   }
@@ -275,13 +276,13 @@ ASTNode *parse_expression_or_call(void) {
  */
 ASTNode *parse_variable(void) {
   ASTNode *head = NULL;
-  char* name;
+  char *name;
   ASTDataType type = DATA_TYPE_EMPTY;
   bool isVar;
 
   if (current_token.type == TOKEN_KW_VAR) {
     isVar = 1;
-  }else {
+  } else {
     isVar = 0;
   }
 
@@ -304,7 +305,8 @@ ASTNode *parse_variable(void) {
 
   expect(TOKEN_OP_ASSIGN); // poviné "="
 
-  head = check_alloc(ast_new_var_decl(isVar, name, type, parse_expression_or_call()));
+  head = check_alloc(
+      ast_new_var_decl(isVar, name, type, parse_expression_or_call()));
   free(name);
   return head;
 }
@@ -327,12 +329,11 @@ ASTNode *parse_assignment_or_call(void) {
     head = check_alloc(ast_new_assign(name, parse_expression_or_call()));
     free(name);
 
-  }else {
+  } else {
     head = parse_expression(&current_token);
     expect_statement_end();
   }
   return head;
-
 }
 
 /*
@@ -340,37 +341,37 @@ ASTNode *parse_assignment_or_call(void) {
  * Rozlišuje zda je fe funkci else nebo else if a rekurzivně se kdyžtak volá
  */
 ASTNode *parse_if(void) {
-      ASTNode *head = NULL;
-      ASTNode *cond = NULL;
-      ASTNode *body_temp = NULL;
-      ASTNode *else_temp = NULL;
+  ASTNode *head = NULL;
+  ASTNode *cond = NULL;
+  ASTNode *body_temp = NULL;
+  ASTNode *else_temp = NULL;
 
-      advance();
-      cond = parse_expression(&current_token); // Podmínka (relační výraz)
-      expect(TOKEN_KW_THEN);
+  advance();
+  cond = parse_expression(&current_token); // Podmínka (relační výraz)
+  expect(TOKEN_KW_THEN);
+  expect(TOKEN_EOL);
+  skip_EOL();
+  expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku then
+  body_temp = parse_block();
+  expect(TOKEN_BLOCK_END); // Konec then
+
+  skip_EOL();
+
+  if (current_token.type == TOKEN_KW_ELSE) {
+    advance();
+    if (current_token.type == TOKEN_KW_IF) { // větev "else if"
+      else_temp = parse_if();
+    } else { // klasické "else"
       expect(TOKEN_EOL);
       skip_EOL();
-      expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku then
-      body_temp = parse_block();
-      expect(TOKEN_BLOCK_END); // Konec then
+      expect(TOKEN_BLOCK_START);
+      else_temp = parse_block();
+      expect(TOKEN_BLOCK_END);
+    }
+  }
 
-      skip_EOL();
-
-      if (current_token.type == TOKEN_KW_ELSE) {
-        advance();
-        if (current_token.type == TOKEN_KW_IF) { // větev "else if"
-          else_temp = parse_if();
-        } else {                                 // klasické "else"
-          expect(TOKEN_EOL);
-          skip_EOL();
-          expect(TOKEN_BLOCK_START);
-          else_temp = parse_block();
-          expect(TOKEN_BLOCK_END);
-        }
-      }
-
-      head = check_alloc(ast_new_if(cond, body_temp, else_temp));
-      return head;
+  head = check_alloc(ast_new_if(cond, body_temp, else_temp));
+  return head;
 }
 
 /*
@@ -381,7 +382,6 @@ ASTNode *parse_block(void) {
   ASTNode *head = NULL;
   ASTNode *temp = NULL;
   ASTNode *body_temp = NULL;
-
 
   while (current_token.type != TOKEN_BLOCK_END &&
          current_token.type != TOKEN_EOF) {
@@ -427,7 +427,7 @@ ASTNode *parse_block(void) {
       advance();
       if (current_token.type == TOKEN_EOL ||
           current_token.type == TOKEN_SEMICOLON) {
-            temp = check_alloc(ast_new_return(NULL));
+        temp = check_alloc(ast_new_return(NULL));
         advance();
         break;
       } else {
@@ -484,7 +484,7 @@ ASTNode *parse_function(bool ismain) {
     advance();
     type = ast_token_to_type(current_token.type);
     if (type != DATA_TYPE_EMPTY) {
-      
+
       advance();
     } else { // pokud je : musí následovat typ funkce
       free(name);
@@ -503,12 +503,14 @@ ASTNode *parse_function(bool ismain) {
     advance();
     skip_EOL();
     expect(TOKEN_BLOCK_START);
-    node = check_alloc(ast_new_func_def(name, ismain, 0, params, type, parse_block()));
+    node = check_alloc(
+        ast_new_func_def(name, ismain, 0, params, type, parse_block()));
     free(name);
     expect(TOKEN_BLOCK_END);
 
   } else {
-    node = check_alloc(ast_new_func_def(name, ismain, 1, params, type, parse_expression_or_call()));
+    node = check_alloc(ast_new_func_def(name, ismain, 1, params, type,
+                                        parse_expression_or_call()));
     free(name);
   }
   return node;
@@ -522,7 +524,7 @@ ASTNode *parse_function(bool ismain) {
  */
 ASTNode *parse_program(void) {
   ASTNode *head = NULL;
-  
+
   parse_prolog();
 
   while (current_token.type != TOKEN_EOF) {
@@ -566,7 +568,7 @@ ASTNode *parse_program(void) {
   return check_alloc(ast_new_program(head));
 }
 
-ASTNode *parse_func_call(void){
+ASTNode *parse_func_call(void) {
   ASTNode *args = NULL;
   ASTNode *head = NULL;
   char *name = NULL;
@@ -597,6 +599,4 @@ ASTNode *parse(TokenStream *stream) {
 
   advance();
   return parse_program();
-
-
 }

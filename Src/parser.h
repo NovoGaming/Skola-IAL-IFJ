@@ -13,7 +13,7 @@
 /*
  * Spustí syntaktickou analýzu a sestaví AST.
  * Parametr stream -> Ukazatel na naplněný TokenStream z lexeru.
- * Vrací ukazatel na kořen  (AST_PROGRAM) 
+ * Vrací ukazatel na kořen  (AST_PROGRAM)
  */
 ASTNode *parse(TokenStream *stream);
 

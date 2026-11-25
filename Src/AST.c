@@ -277,17 +277,17 @@ ASTNode *ast_new_while(ASTNode *cond, ASTNode *body) {
   return node;
 }
 
-ASTNode * ast_new_bool(bool boolean){
+ASTNode *ast_new_bool(bool boolean) {
   ASTNode *node;
 
   if (boolean) {
     node = ast_alloc_node(AST_BOOL_TRUE);
-      if (node == NULL)
-        return NULL;
-  }else {
+    if (node == NULL)
+      return NULL;
+  } else {
     node = ast_alloc_node(AST_BOOL_FALSE);
-      if (node == NULL)
-        return NULL;
+    if (node == NULL)
+      return NULL;
   }
 
   return node;
