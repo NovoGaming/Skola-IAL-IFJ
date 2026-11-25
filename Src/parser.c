@@ -19,7 +19,7 @@ static Token current_token; // obsahuje právě zpracovávaný token
  * Uvolní dosud nezpracované dynamické řetězce v proudu tokenů a ukoční s
  * exit(num) Parametr num -> Návratový chybový kód dle specifikace.
  */
-void error_exit(int num) {
+_Noreturn void error_exit(int num) {
   for (int i = token_index; i < stream_ptr->length; i++) {
     // Projde zbývající tokeny ve streamu a uvolní alokované řetězce
     // (identifikátory a stringy)

@@ -94,7 +94,7 @@ ASTNode *parse_expression(Token *current_token);
  * Implementováno v parser.c.
  * parametr num -> Návratový kód chyby
  */
-void error_exit(int num);
+_Noreturn void error_exit(int num);
 
 TokenType expr_peek_next_token(void);
 
