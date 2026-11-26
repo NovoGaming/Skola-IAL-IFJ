@@ -1,0 +1,31 @@
+//
+// Created by hruza on 26.11.2026.
+//
+
+#ifndef SKOLA_IAL_IFJ_SYMTABLE_H
+#define SKOLA_IAL_IFJ_SYMTABLE_H
+
+#endif //SKOLA_IAL_IFJ_SYMTABLE_H
+
+typedef ASTNode SymtabEntry;
+
+typedef struct SYMTAB Symtab;
+
+
+
+Symtab* symtab_init(void (*entry_destructor)(void*));
+
+//	Najdi leaf uzel stromu.
+//	Pokud existuje, vrat ho.
+//	Pokud neexistuje a "entry" != NULL,
+//		uloz ho.
+//	Pokud neexistuje a "entry" == NULL, vrat NULL.
+SymtabEntry* symtab_access(Symtab *table,char* name,SymtabEntry* entry);
+
+
+
+//	Najdi uzel stromu, odstran ho a vrat jeho predchozi hodnotu (pro uvolneni)
+SymtabEntry* symtab_remove(Symtab *table, char* name);
+
+// Uvolni vsechny uzly v tabulce; na polozky zavolej "entry_destructor"
+void symtab_destruct(Symtab *table);
