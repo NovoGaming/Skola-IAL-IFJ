@@ -424,11 +424,13 @@ ASTNode *parse_block(void) {
           current_token.type == TOKEN_SEMICOLON) {
         temp = check_alloc(ast_new_return(NULL));
         advance();
-        break;
+      } else if (current_token.type == TOKEN_EOF ||
+                current_token.type == TOKEN_BLOCK_END) {
+        temp = check_alloc(ast_new_return(NULL));
       } else {
         temp = check_alloc(ast_new_return(parse_expression_and_end()));
-        break;
       }
+      break;
 
     // Samostatně stojící výraz (např. union || aritmetický výraz jako výsledek
     // funkce
