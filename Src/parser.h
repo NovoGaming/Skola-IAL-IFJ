@@ -17,4 +17,6 @@
  */
 ASTNode *parse(TokenStream *stream);
 
+ASTNode *parse_block(void);
+
 #endif

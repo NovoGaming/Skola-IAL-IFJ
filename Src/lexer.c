@@ -96,6 +96,12 @@ TokenType is_token_kw(char *str) {
     return TOKEN_KW_TYPE_DOUBLE;
   if (strcmp(str, "Unit") == 0)
     return TOKEN_KW_TYPE_UNIT;
+  if (strcmp(str, "true") == 0)
+    return TOKEN_KW_TRUE;
+  if (strcmp(str, "false") == 0)
+    return TOKEN_KW_FALSE;
+  if (strcmp(str, "Boolean") == 0)
+    return TOKEN_KW_BOOLEAN;
   return TOKEN_IDENTIFIER;
 }
 
@@ -573,7 +579,25 @@ Token get_next_token(void) {
         return token;
       }
       ungetc(c, stdin);
-      fprintf(stderr, "Lexikální chyba 1:Neplatný znak\n");
+      token.type = TOKEN_NOT;
+      return token;
+
+    case '|':
+      c = fgetc(stdin);
+      if (c == '|') {
+        token.type = TOKEN_OP_OR;
+        return token;
+      }
+      fprintf(stderr, "Za | nenásleduje další | \n");
+      exit(1);
+
+    case '&':
+      c = fgetc(stdin);
+      if (c == '&') {
+        token.type = TOKEN_OP_AND;
+        return token;
+      }
+      fprintf(stderr, "Za & nenásleduje další & \n");
       exit(1);
 
     // Před koncem souboru uzavřeme všechny otevřené odsazené bloky
