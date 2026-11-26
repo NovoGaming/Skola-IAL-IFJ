@@ -25,7 +25,12 @@ const char *message_type[] = {IN_RED("ERROR"), IN_YELLOW("WARN "),
 
 // Genericka metoda pro tisk zprav.
 //   Zkontroluje uroven vypisu a pripande vytiskne zpravu
-void print_message(int retcode, int level, char *format, ...) {
+#ifdef IMMEDIATE_ABORT
+__attribute__((noreturn)) void print_message(int retcode, int level,
+                                             const char *format, ...) {
+#else
+void print_message(int retcode, int level, const char *format, ...) {
+#endif
   // setup argv
   va_list vfp_args;
   va_start(vfp_args, format);
@@ -40,13 +45,12 @@ void print_message(int retcode, int level, char *format, ...) {
     if (level <= verbosity_level) {
       fputs(message_type[level], stderr); // zacni kritickosti
       vfprintf(stderr, format, vfp_args); // pokracuj formatem
-#ifdef IMMEDIATE_ABORT
-      exit(retcode);
-#endif
     }
+#ifdef IMMEDIATE_ABORT
+    exit(retcode);
+#endif
     // vycisti argv
     va_end(vfp_args);
-    return;
   } else {
     // Sanity check selhal: neznamy typ.
     // Vytiskni meta-chybu abychom ji nasli co nejdriv.

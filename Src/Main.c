@@ -1,7 +1,8 @@
 #include "AST.h"
-#include "Semantic/semantic.h"
+#include "codeGen.h"
 #include "lexer.h"
 #include "parser.h"
+#include "semantic.h"
 #include <stdio.h>
 #include <stdlib.h>
 // TODO: parser.h
@@ -16,7 +17,6 @@ int main(int argc, char **argv) {
   TokenStream tokstr;
   (void)lexer(&tokstr); // Returns 0 or exits
   ASTNode *nd = parse(&tokstr);
-  checkSemantics(nd);
-  // TODO:
-  printf("Source code is valid.\r\n");
+  char *mainfunc = checkSemantics(nd);
+  generate_code(nd, mainfunc);
 }

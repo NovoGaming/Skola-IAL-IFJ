@@ -1,6 +1,7 @@
-#include "../Common/AST/AST.h"
+#include "AST.h"
 
 typedef ASTNode SymtabEntry;
+
 struct symtab;
 //	Najdi leaf uzel stromu.
 //	Pokud existuje, vrat ho.
@@ -11,15 +12,15 @@ struct symtab;
 SymtabEntry *symtab_access(struct symtab *table, char *name,
                            SymtabEntry *entry);
 
-struct symtab* symtab_alloc();
+struct symtab *symtab_alloc();
+
 //	Najdi uzel stromu, odstran ho a vrat jeho predchozi hodnotu (pro
 // uvolneni)
 SymtabEntry *symtab_remove(struct symtab *table, char *name);
 
 // Uvolni vsechny uzly v tabulce; na polozky zavolej "entry_destructor"
-void symtab_destruct(struct symtab *st,void(*entry_destructor)(SymtabEntry *));
-
-// Opt.
+void symtab_destruct(struct symtab *st,
+                     void (*entry_destructor)(SymtabEntry *));
 
 // Check AST tree and crash on fault
-void checkSemantics(ASTNode *node);
+char *checkSemantics(ASTNode *node);
