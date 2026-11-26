@@ -1,11 +1,14 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #include "parser.h"
 #include "AST.h"
 #include "expression.h"
 #include "lexer.h"
+#include "logger.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +22,7 @@ static Token current_token; // obsahuje právě zpracovávaný token
  * Uvolní dosud nezpracované dynamické řetězce v proudu tokenů a ukoční s
  * exit(num) Parametr num -> Návratový chybový kód dle specifikace.
  */
-void error_exit(int num) {
+_Noreturn void error_exit(int num) {
   for (int i = token_index; i < stream_ptr->length; i++) {
     // Projde zbývající tokeny ve streamu a uvolní alokované řetězce
     // (identifikátory a stringy)
@@ -36,11 +39,12 @@ void error_exit(int num) {
 /*
 - Kontrola alokace
 - Parametr *node -> uzel který chceme kontrolovat
-- Vrací uzel v případě úspechu, 99 naopak
+- Vrací uzel v případě úspechu, jinak se ukočuje s kódem 99
 */
 static ASTNode *check_alloc(ASTNode *node) {
   if (node == NULL) {
-    fprintf(stderr, "Chyba alokace AST\n");
+    print_message(99, verbosity_errors,
+                  "Chyba kompilatoru: Chyba alokace AST\r\n");
     error_exit(99);
   }
   return node;
@@ -73,8 +77,8 @@ void expect(TokenType expected) {
     advance();
 
   } else {
-    fprintf(stderr, "Neocekavany token:%d (ocekavany:%d)\n", current_token.type,
-            expected);
+    error_syntax("Neocekavany token:%d (ocekavany:%d)", current_token.type,
+                 expected);
     error_exit(2);
   }
 }
@@ -90,8 +94,8 @@ char *expect_identifier(void) {
     string = current_token.attribute.s_val;
     advance();
   } else {
-    fprintf(stderr, "Neocekavany token:%d (ocekavany:Token_IDENTIFIER)\n",
-            current_token.type);
+    error_syntax("Neocekavany token:%d (ocekavany:IDENTIFIER)",
+                 current_token.type);
     error_exit(2);
   }
   return string;
@@ -115,8 +119,8 @@ void expect_statement_end(void) {
     return;
 
   } else {
-    fprintf(stderr, "Neocekavany token:%d (ocekavany:Konec výrazu ';'/EOL)\n",
-            current_token.type);
+    error_syntax("Neocekavany token:%d (ocekavany:EOL||BLOCK_END)",
+                 current_token.type);
     error_exit(2);
   }
 }
@@ -140,7 +144,8 @@ void parse_prolog(void) {
   // očekáváme ID "ifj26"
   if (current_token.type != TOKEN_IDENTIFIER ||
       strcmp(current_token.attribute.s_val, "ifj26") != 0) {
-    fprintf(stderr, "Syntakticka chyba 2: Ocekavan identifikator 'ifj26'\n");
+    error_syntax("Neocekavany token:%d (ocekavany:ID ifj26)",
+                 current_token.type);
     error_exit(2);
   }
 
@@ -191,8 +196,8 @@ ASTNode *parse_params(void) {
 
     } else {
       free(name);
-      fprintf(stderr, "Neocekavany token:%d (ocekavany:datový typ)\n",
-              current_token.type);
+      error_syntax("Neocekavany token:%d (ocekavany:Datový typ)",
+                   current_token.type);
       error_exit(2);
     }
 
@@ -207,14 +212,15 @@ ASTNode *parse_params(void) {
       break;
     }
   }
-  
+
   return head;
 }
 
 /*
- * Funkce, která vrací typ tokenu na příštím indexu, nebo EOF pokud je na konci souboru
+ * Funkce, která vrací typ tokenu na příštím indexu, nebo EOF pokud je na konci
+ * souboru
  */
-TokenType expr_peek_next_token(void){
+TokenType expr_peek_next_token(void) {
   if (token_index < stream_ptr->length) {
     return stream_ptr->tokens[token_index].type;
   }
@@ -223,11 +229,7 @@ TokenType expr_peek_next_token(void){
 
 /*
  * Zpracuje seznam argumentů při volání funkce uvnitř závorek '(...)'.
- * Argumentem smí být pouze term:
- *   - identifikátor proměnné
- *   - číselný literál
- *   - String
- *   - Unit
+ *Díky rozšíření FUNEXP může být argumentem term i funkce
  */
 ASTNode *parse_call_args(void) {
   if (current_token.type == TOKEN_RBRAC) { // v případě prázdné funkce
@@ -254,14 +256,9 @@ ASTNode *parse_call_args(void) {
 }
 
 /*
- * Zpracuje pravou stranu přiřazení, inicializace proměnné, příkazu return
- * nebo těla jednořádkové funkce.
- *
- * Pomocí lookaheadu rozlišuje:
- *   - volání funkce: pokud je aktuální token ID a hned za ním následuje '('
- *   - obecný výraz:  ve všech ostatních případech
+ * Zavolá parse_expression a poté očekává konec
  */
-ASTNode *parse_expression_or_call(void) {
+ASTNode *parse_expression_and_end(void) {
   ASTNode *head = NULL;
 
   head = parse_expression(&current_token);
@@ -275,13 +272,13 @@ ASTNode *parse_expression_or_call(void) {
  */
 ASTNode *parse_variable(void) {
   ASTNode *head = NULL;
-  char* name;
+  char *name;
   ASTDataType type = DATA_TYPE_EMPTY;
   bool isVar;
 
   if (current_token.type == TOKEN_KW_VAR) {
     isVar = 1;
-  }else {
+  } else {
     isVar = 0;
   }
 
@@ -296,15 +293,16 @@ ASTNode *parse_variable(void) {
       advance();
     } else {
       free(name);
-      fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n",
-              current_token.type);
+      error_syntax("Neocekavany token:%d (ocekavany:Datový typ)",
+                   current_token.type);
       error_exit(2);
     }
   }
 
   expect(TOKEN_OP_ASSIGN); // poviné "="
 
-  head = check_alloc(ast_new_var_decl(isVar, name, type, parse_expression_or_call()));
+  head = check_alloc(
+      ast_new_var_decl(isVar, name, type, parse_expression_and_end()));
   free(name);
   return head;
 }
@@ -317,22 +315,20 @@ ASTNode *parse_variable(void) {
  *   2. Příkaz přiřazení ("x = výraz-nebo-volání") -> za ID je '='
  *   3. Samostatné volání funkce ("foo(arg1, arg2)") -> za ID je '('
  */
-ASTNode *parse_assignment_or_call(void) {
+ASTNode *parse_assignment_or_call() {
   ASTNode *head = NULL;
   char *name;
 
   if (expr_peek_next_token() == TOKEN_OP_ASSIGN) {
     name = expect_identifier();
     expect(TOKEN_OP_ASSIGN);
-    head = check_alloc(ast_new_assign(name, parse_expression_or_call()));
+    head = check_alloc(ast_new_assign(name, parse_expression_and_end()));
     free(name);
 
-  }else {
-    head = parse_expression(&current_token);
-    expect_statement_end();
+  } else {
+    head = parse_expression_and_end();
   }
   return head;
-
 }
 
 /*
@@ -340,37 +336,37 @@ ASTNode *parse_assignment_or_call(void) {
  * Rozlišuje zda je fe funkci else nebo else if a rekurzivně se kdyžtak volá
  */
 ASTNode *parse_if(void) {
-      ASTNode *head = NULL;
-      ASTNode *cond = NULL;
-      ASTNode *body_temp = NULL;
-      ASTNode *else_temp = NULL;
+  ASTNode *head = NULL;
+  ASTNode *cond = NULL;
+  ASTNode *body_temp = NULL;
+  ASTNode *else_temp = NULL;
 
-      advance();
-      cond = parse_expression(&current_token); // Podmínka (relační výraz)
-      expect(TOKEN_KW_THEN);
+  advance();
+  cond = parse_expression(&current_token); // Podmínka (relační výraz)
+  expect(TOKEN_KW_THEN);
+  expect(TOKEN_EOL);
+  skip_EOL();
+  expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku then
+  body_temp = parse_block();
+  expect(TOKEN_BLOCK_END); // Konec then
+
+  skip_EOL();
+
+  if (current_token.type == TOKEN_KW_ELSE) {
+    advance();
+    if (current_token.type == TOKEN_KW_IF) { // větev "else if"
+      else_temp = parse_if();
+    } else { // klasické "else"
       expect(TOKEN_EOL);
       skip_EOL();
-      expect(TOKEN_BLOCK_START); // Začátek odsazeného bloku then
-      body_temp = parse_block();
-      expect(TOKEN_BLOCK_END); // Konec then
+      expect(TOKEN_BLOCK_START);
+      else_temp = parse_block();
+      expect(TOKEN_BLOCK_END);
+    }
+  }
 
-      skip_EOL();
-
-      if (current_token.type == TOKEN_KW_ELSE) {
-        advance();
-        if (current_token.type == TOKEN_KW_IF) { // větev "else if"
-          else_temp = parse_if();
-        } else {                                 // klasické "else"
-          expect(TOKEN_EOL);
-          skip_EOL();
-          expect(TOKEN_BLOCK_START);
-          else_temp = parse_block();
-          expect(TOKEN_BLOCK_END);
-        }
-      }
-
-      head = check_alloc(ast_new_if(cond, body_temp, else_temp));
-      return head;
+  head = check_alloc(ast_new_if(cond, body_temp, else_temp));
+  return head;
 }
 
 /*
@@ -381,7 +377,6 @@ ASTNode *parse_block(void) {
   ASTNode *head = NULL;
   ASTNode *temp = NULL;
   ASTNode *body_temp = NULL;
-
 
   while (current_token.type != TOKEN_BLOCK_END &&
          current_token.type != TOKEN_EOF) {
@@ -427,13 +422,15 @@ ASTNode *parse_block(void) {
       advance();
       if (current_token.type == TOKEN_EOL ||
           current_token.type == TOKEN_SEMICOLON) {
-            temp = check_alloc(ast_new_return(NULL));
+        temp = check_alloc(ast_new_return(NULL));
         advance();
-        break;
+      } else if (current_token.type == TOKEN_EOF ||
+                current_token.type == TOKEN_BLOCK_END) {
+        temp = check_alloc(ast_new_return(NULL));
       } else {
-        temp = check_alloc(ast_new_return(parse_expression_or_call()));
-        break;
+        temp = check_alloc(ast_new_return(parse_expression_and_end()));
       }
+      break;
 
     // Samostatně stojící výraz (např. union || aritmetický výraz jako výsledek
     // funkce
@@ -446,13 +443,12 @@ ASTNode *parse_block(void) {
     case TOKEN_KW_TRUE:
     case TOKEN_KW_FALSE:
     case TOKEN_NOT:
-      temp = parse_expression(&current_token);
-      expect_statement_end();
+      temp = parse_expression_and_end();
       break;
 
     default:
-      fprintf(stderr, "Neocekavany token:%d (ocekavany: Prikaz bloku)\n",
-              current_token.type);
+      error_syntax("Neocekavany token:%d (ocekavany:Příkaz bloku)",
+                   current_token.type);
       error_exit(2);
     }
     ast_append(&head, temp);
@@ -484,12 +480,12 @@ ASTNode *parse_function(bool ismain) {
     advance();
     type = ast_token_to_type(current_token.type);
     if (type != DATA_TYPE_EMPTY) {
-      
+
       advance();
     } else { // pokud je : musí následovat typ funkce
       free(name);
-      fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n",
-              current_token.type);
+      error_syntax("Neocekavany token:%d (ocekavany:Datový typ)",
+                   current_token.type);
       error_exit(2);
     }
   }
@@ -503,12 +499,14 @@ ASTNode *parse_function(bool ismain) {
     advance();
     skip_EOL();
     expect(TOKEN_BLOCK_START);
-    node = check_alloc(ast_new_func_def(name, ismain, 0, params, type, parse_block()));
+    node = check_alloc(
+        ast_new_func_def(name, ismain, 0, params, type, parse_block()));
     free(name);
     expect(TOKEN_BLOCK_END);
 
   } else {
-    node = check_alloc(ast_new_func_def(name, ismain, 1, params, type, parse_expression_or_call()));
+    node = check_alloc(ast_new_func_def(name, ismain, 1, params, type,
+                                        parse_expression_and_end()));
     free(name);
   }
   return node;
@@ -522,7 +520,7 @@ ASTNode *parse_function(bool ismain) {
  */
 ASTNode *parse_program(void) {
   ASTNode *head = NULL;
-  
+
   parse_prolog();
 
   while (current_token.type != TOKEN_EOF) {
@@ -544,12 +542,14 @@ ASTNode *parse_program(void) {
         if (current_token.type == TOKEN_KW_DEF) {
           ast_append(&head, parse_function(1));
         } else {
-          fprintf(stderr, "Ocekavan 'def' za '@main'\n");
+          error_syntax("Neocekavany token:%d (ocekavany:'def' za 'main')",
+                       current_token.type);
           error_exit(2);
         }
 
       } else {
-        fprintf(stderr, "Syntakticka chyba 2: Ocekavano 'main' za '@'\n");
+        error_syntax("Neocekavany token:%d (ocekavany:'main' za '@')",
+                     current_token.type);
         error_exit(2);
       }
       break;
@@ -559,14 +559,19 @@ ASTNode *parse_program(void) {
       break;
 
     default:
-      fprintf(stderr, "Syntakticka chyba na nejvyšší úrovni\n");
+      error_syntax("Neocekavany token:%d (ocekavany:DEF || '@')",
+                   current_token.type);
       error_exit(2);
     }
   }
   return check_alloc(ast_new_program(head));
 }
 
-ASTNode *parse_func_call(void){
+/*
+ * Zpracuje volání funkce ve tvaru id(arg1, arg2, ...) (volaná z expression.c).
+ * Vrací ukazatel na nový uzel AST (AST_FUNC_CALL).
+ */
+ASTNode *parse_func_call(void) {
   ASTNode *args = NULL;
   ASTNode *head = NULL;
   char *name = NULL;
@@ -583,12 +588,12 @@ ASTNode *parse_func_call(void){
 /*
  * Vstupní bod parseru
  * Parametr stream -> Ukazatel na naplněný TokenStream z lexeru
- * Vrací 0, pokud je celý vstupní program syntakticky platný; při chybě volá
- * error_exit().
+ * Vrací ASTNode, pokud je celý vstupní program syntakticky platný; při chybě
+ * volá error_exit().
  */
 ASTNode *parse(TokenStream *stream) {
   if (stream == NULL) {
-    fprintf(stderr, "Parser dostal prázdný ukazatel\n");
+    print_message(99, verbosity_errors, "Parser dostal prázdný ukazatel\r\n");
     error_exit(99);
   }
 
@@ -597,6 +602,4 @@ ASTNode *parse(TokenStream *stream) {
 
   advance();
   return parse_program();
-
-
 }

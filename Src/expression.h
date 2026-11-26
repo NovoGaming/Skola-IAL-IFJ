@@ -1,12 +1,14 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #ifndef EXPRESSION_H
 #define EXPRESSION_H
 
-#include "lexer.h"
 #include "AST.h"
+#include "lexer.h"
 
 // Typ položky uložené na zásobníku precedenčního analyzátoru
 typedef enum {
@@ -20,8 +22,8 @@ typedef enum {
 typedef struct {
   StackItemType type; // Rozlišení terminál / neterminál / zarážka
   Token token;        // Token uložený v položce (pro ITEM_TERMINAL)
-  int IsUnary; // Příznak 1, pokud je token unárním operátorem (+/-), jinak 0
-  ASTNode *node;    // Podstrom výrazu (pouze pro non-terminál)
+  int IsUnary;   // Příznak 1, pokud je token unárním operátorem (+/-), jinak 0
+  ASTNode *node; // Podstrom výrazu (pouze pro non-terminál)
 } StackItem;
 
 // Dynamický zásobník pro výrazy
@@ -45,8 +47,8 @@ void expr_stack_init(ExprStack *s);
  * parametr isUnary -> Příznak unárního operátoru (1 = unární, 0 = ostatní).
  * parametr *node -> odkaz na uzel
  */
-void expr_stack_push(ExprStack *s, StackItemType type, Token token,
-                     int isUnary, ASTNode *node);
+void expr_stack_push(ExprStack *s, StackItemType type, Token token, int isUnary,
+                     ASTNode *node);
 
 /*
  * Odstraní vrcholovou položku ze zásobníku.
@@ -94,11 +96,18 @@ ASTNode *parse_expression(Token *current_token);
  * Implementováno v parser.c.
  * parametr num -> Návratový kód chyby
  */
-void error_exit(int num);
+_Noreturn void error_exit(int num);
 
+/*
+ * Funkce zkonteoluje typ dalšího token (bez sežrání)
+ * Vrací typ přístího tokenu
+ */
 TokenType expr_peek_next_token(void);
 
-
+/*
+ * Zpracuje volání funkce ve tvaru id(arg1, arg2, ...) (volaná z expression.c).
+ * Vrací ukazatel na nový uzel AST (AST_FUNC_CALL).
+ */
 ASTNode *parse_func_call(void);
 
 #endif
