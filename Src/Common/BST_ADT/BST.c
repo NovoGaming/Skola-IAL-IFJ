@@ -153,18 +153,91 @@ static BST_Node* insert_node(const Bst* root, BST_Node* node, void* key, void* d
             node->data = data;
         }
     }
-
     balance_node_height(node);
-
-
     return balance_node(node);
 }
 
+static BST_Node* find_node(const Bst* tree, BST_Node* node, void* key) {
+    if (node == NULL) {
+        return NULL;
+    }
+    const int cmp = tree->compare(key, node->key);
+    if (cmp == 0) {
+        return node;
+    }
+    if (cmp < 0) {
+        return find_node(tree, node->left, key);
+    }else {
+        return find_node(tree, node->right, key);
+    }
+}
 
+//Detaches minimum node
+static BST_Node* detach_min_node(BST_Node* node, BST_Node** min_node)
+{
+    if (node->left == NULL) {
+        *min_node = node;
+        return node->right;
+    }
 
+    node->left = detach_min_node(node->left, min_node);
 
+    balance_node_height(node);
+    return balance_node(node);
+}
 
+static BST_Node* remove_node(const Bst* tree, BST_Node* node, void** data, void* key) {
+    if (node == NULL) {
+        return NULL;
+    }
+    const int cmp = tree->compare(key, node->key);
+    if (cmp == 0) {
+        *data = node->data;
 
+        if (node->left == NULL && node->right == NULL) {
+            free(node->key);
+            free(node);
+            return NULL;
+        }
+
+        if (node->left == NULL || node->right == NULL) {
+            BST_Node* child = (node->left != NULL) ? node->left : node->right;
+            free(node->key);
+            free(node);
+            return child;
+        }
+
+        BST_Node* donor_node = NULL;
+
+        node->right = detach_min_node(node->right, &donor_node);
+
+        free(node->key);
+        node->key = donor_node->key;
+        node->data=donor_node->data;
+
+        free(donor_node);
+    }
+    if (cmp < 0) {
+        node->left = remove_node(tree, node->left, data, key);
+    }
+    if (cmp > 0) {
+        node->right = remove_node(tree, node->right, data, key);
+    }
+
+    balance_node_height(node);
+    return balance_node(node);
+}
+
+//destory node, leave nothing behind
+static void destroy_node(BST_Node* node) {
+    if (node == NULL) {
+        return;
+    }
+
+    destroy_node(node->left);
+    destroy_node(node->right);
+    free(node);
+}
 
 //////////////////////////////////////////////////////////////
 ///                         Init                           ///
@@ -237,5 +310,41 @@ void* BST_find(Bst* tree, void* key) {
         DEBUG_INFO("BST_find: no root node found");
         return NULL;
     }
-    return NULL; //TODO
+
+    BST_Node* node = find_node(tree, tree->root, key);
+
+    return node == NULL ? NULL : node->data;
+}
+
+// Find element with specified key and remove it
+//  tree => tree to be searched
+//  key => elements key to find
+//  return => pointer to removed elements data/null if nothing found/removed
+void* BST_remove(Bst* tree, void* key) {
+    if (tree == NULL) {
+        DEBUG_ERR("BST_remove: invalid tree");
+        return NULL;
+    }
+    if (key == NULL) {
+        DEBUG_ERR("BST_remove: no key");
+        return NULL;
+    }
+    if (tree->root == NULL) {
+        DEBUG_INFO("BST_remove: no root node found");
+        return NULL;
+    }
+    void* data = NULL;
+
+    tree->root = remove_node(tree, tree->root, &data, key);
+
+    return data;
+}
+
+void BST_destory(Bst* tree) {
+    if (tree == NULL) {
+        return;
+    }
+
+    destory_node(tree->root);
+    free(tree);
 }

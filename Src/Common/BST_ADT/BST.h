@@ -29,9 +29,18 @@ BST* BST_init(int (*compare)(const void* ,const void*));
 //  data => pointer to data the element should store
 int BST_add(Bst* tree, void* key, void* data);
 
-
 // Find element with specified key
 //  tree => tree to be searched
 //  key => elements key to find
 //  return => pointer to found data/null if nothing found
 void* BST_find(Bst* tree, void* key);
+
+// remove element with specified key
+//  tree => tree in which element should be removed
+//  key => elements key to be removed
+//  return => pointer to removed elements data/null if nothing found/remove.
+void* BST_remove(Bst* tree, void* key);
+
+// Find element with specified key
+//  tree => tree to be destroyed
+void BST_destroy(Bst* tree);
