@@ -1,31 +1,37 @@
-CC = gcc
+# STRUKTUROVANA VERZE
+# NEZAPOMEN PRED ODEVZDANIM NAHRADIT VYSTUPNI VERZI!
 
-CFLAGS = -Wall -Wextra -std=c11
-CPPFLAGS = -ISrc/Logger
-LDFLAGS =
+OBJECTS = Src/Logger/logger.o Src/lexer.o Src/Semantic/semantic.o  Src/CodeGen/codeGen.o Src/parser.o Src/expression.o Src/AST.o
+SOURCES = Src/CodeGen/codeGen.c Src/CodeGen/codeGen.h Src/Semantic/semantic.h Src/Semantic/semantic.c Src/Semantic/BST_ADT/BST.h Src/Semantic/BST_ADT/BST.c Src/expression.h Src/parser.c Src/parser.h Src/Logger/logger.c Src/Logger/logger.h Src/lexer.c Src/lexer.h Src/Common/AST/AST.h Src/Common/AST/AST.c Src/Common/types.h Src/Common/tokens.h Src/expression.c Src/Main.c Src/AST.h Src/AST.c
+CFLAGS += '-DIMMEDIATE_ABORT' '-ISrc'
 
-TEST = Tests/test_logger
+build: $(OBJECTS) Src/Main.o
+	$(CC) $(CFLAGS) $^ -o compiler
 
-.PHONY: build debug test clean
-
-build:
-	@echo "Build target not configured yet"
-
-debug: CFLAGS += -DDEBUG
+debug: CFLAGS += '-DDEBUG' '-g'
 debug: build
 
-test: CFLAGS += -DDEBUG
-test: $(TEST)
-	./$(TEST)
+build-check: check debug
 
-$(TEST): Tests/test_logger.o Src/Logger/logger.o
-	$(CC) $(LDFLAGS) $^ -o $@
+# Seznam testu (makefile target, ne soubory!)
+TESTS = test_logger
 
-Tests/%.o: Tests/%.c Src/Logger/logger.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+check:
+	clang-format -i --style=LLVM $(SOURCES)
+	clang-tidy $(SOURCES)
 
-Src/Logger/%.o: Src/Logger/%.c Src/Logger/logger.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+test: check
+test: CFLAGS += '-DDEBUG' '-g'
+test: $(TESTS)
+	valgrind ./test_logger
+
+test_logger: Src/Logger/logger.o Tests/test_logger.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+%.o: %.c
+	$(CC) $(CFLAGS) $^ -c -o $@
+
 
 clean:
-	rm -f $(TEST) Tests/*.o Src/Logger/*.o
+	rm $(OBJECTS) compiler Src/Main.o test_logger Tests/test_logger.o

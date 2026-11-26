@@ -1,8 +1,23 @@
-//
-// Created by hruza on 08.11.2026.
-//
+#include "../Common/AST/AST.h"
 
-#ifndef SKOLA_IAL_IFJ_SEMANTIC_H
-#define SKOLA_IAL_IFJ_SEMANTIC_H
+typedef ASTNode SymtabEntry;
 
-#endif //SKOLA_IAL_IFJ_SEMANTIC_H
+//	Najdi leaf uzel stromu.
+//	Pokud existuje, vrat ho.
+//	Pokud neexistuje a "entry" != NULL,
+//		uloz ho.
+//	Pokud neexistuje a "entry" == NULL,
+//		vrat NULL.
+SymtabEntry* symtab_access(struct symtab* table,char* name,SymtabEntry* entry);
+
+
+//	Najdi uzel stromu, odstran ho a vrat jeho predchozi hodnotu (pro uvolneni)
+SymtabEntry* symtab_remove(struct symtab* table,char* name);
+
+// Uvolni vsechny uzly v tabulce; na polozky zavolej "entry_destructor"
+void symtab_destruct(struct symtab* table,void (entry_destructor*)(SymtabEntry*));
+
+//Opt.
+
+// Check AST tree and crash on fault
+void checkSemantics(ASTNode *node);
