@@ -1,9 +1,10 @@
 #include "lexer.h"
+#include "AST.h"
+#include "Semantic/semantic.h"
+#include "parser.h"
 #include <stdio.h>
 #include <stdlib.h>
 // TODO: parser.h
-extern int parse(TokenStream *stream);
-
 /**
  *  Main function
  *  - controlls data flow
@@ -14,7 +15,8 @@ extern int parse(TokenStream *stream);
 int main(int argc, char **argv) {
   TokenStream tokstr;
   (void)lexer(&tokstr); // Returns 0 or exits
-  (void)parse(&tokstr);
+  ASTNode * nd = parse(&tokstr);
+  checkSemantics(nd);
   // TODO:
   printf("Source code is valid.\r\n");
 }
