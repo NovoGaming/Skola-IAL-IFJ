@@ -1,7 +1,8 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
- * Soubor:  AST.c
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #include "AST.h"
 #include "lexer.h"
@@ -277,17 +278,17 @@ ASTNode *ast_new_while(ASTNode *cond, ASTNode *body) {
   return node;
 }
 
-ASTNode * ast_new_bool(bool boolean){
+ASTNode *ast_new_bool(bool boolean) {
   ASTNode *node;
 
   if (boolean) {
     node = ast_alloc_node(AST_BOOL_TRUE);
-      if (node == NULL)
-        return NULL;
-  }else {
+    if (node == NULL)
+      return NULL;
+  } else {
     node = ast_alloc_node(AST_BOOL_FALSE);
-      if (node == NULL)
-        return NULL;
+    if (node == NULL)
+      return NULL;
   }
 
   return node;

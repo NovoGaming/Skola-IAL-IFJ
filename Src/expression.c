@@ -1,10 +1,13 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #include "expression.h"
 #include "AST.h"
 #include "lexer.h"
+#include "logger.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -16,7 +19,7 @@ void expr_stack_init(ExprStack *s) {
   s->capacity = 16;
   s->items = malloc(s->capacity * sizeof(StackItem));
   if (s->items == NULL) {
-    fprintf(stderr, "Chyba alokace pro zasobnik vyrazu\n");
+    print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
     error_exit(99);
   }
   s->top_index = -1;
@@ -29,15 +32,15 @@ void expr_stack_init(ExprStack *s) {
  * parametr token -> Hodnota tokenu (relevantní pro ITEM_TERMINAL).
  * parametr isUnary -> Příznak unárního operátoru (1 = unární, 0 = ostatní).
  */
-void expr_stack_push(ExprStack *s, StackItemType type, Token token,
-                     int isUnary, ASTNode *node) {
+void expr_stack_push(ExprStack *s, StackItemType type, Token token, int isUnary,
+                     ASTNode *node) {
   if (s->top_index + 1 >= s->capacity) { // pokud je navržená kapaicta, navýší
                                          // se
     s->capacity *= 2;
     StackItem *temp = realloc(s->items, s->capacity * sizeof(StackItem));
     if (temp == NULL) {
-      fprintf(stderr, "Chyba realokace zasobniku vyrazu\n");
       expr_stack_free(s);
+      print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
       error_exit(99);
     }
     s->items = temp;
@@ -107,7 +110,7 @@ typedef enum {
 /*
  * Přeloží typ tokenu na index řádku/sloupce v precedenční tabulce.
  * Parametr type -> Typ tokenu.
- * Vrací index 1 až 8 (8 reprezentuje konec výrazu '$').
+ * Vrací index 1 až 11 (8 reprezentuje konec výrazu '$').
  */
 int get_op_index(TokenType type) {
   switch (type) {
@@ -170,20 +173,43 @@ int get_op_index(TokenType type) {
 // Precedenční tabulka: řádek = nejvyšší terminál na zásobníku, sloupec =
 // vstupní token
 int precedence_table[12][12] = {
-    //                  u-          */          +-         rel          eq          id          (           )           $           !       &&      ||
-    /* u- */ {SHIFT,  REDUCE, REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* / * */{SHIFT,  REDUCE, REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* +- */ {SHIFT,  SHIFT,  REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* rel*/ {SHIFT,  SHIFT,  SHIFT,  ERROR,  REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* eq */ {SHIFT,  SHIFT,  SHIFT,  SHIFT,  ERROR,  SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* id */ {ERROR,  REDUCE, REDUCE, REDUCE, REDUCE, ERROR,  ERROR,  REDUCE, REDUCE, ERROR,  REDUCE, REDUCE},
-    /* (  */ {SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  EQUAL,  ERROR,  SHIFT,  SHIFT,  SHIFT},
-    /* )  */ {ERROR,  REDUCE, REDUCE, REDUCE, REDUCE, ERROR,  ERROR,  REDUCE, REDUCE, ERROR,  REDUCE, REDUCE},
-    /* $  */ {SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  ERROR,  ERROR,  SHIFT,  SHIFT,  SHIFT},
-    /* !  */ {SHIFT,  REDUCE, REDUCE, REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* && */{SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  REDUCE, REDUCE},
-    /* || */{SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  SHIFT,  REDUCE, REDUCE, SHIFT,  SHIFT,  REDUCE}
-};
+    //                  u-          */          +-         rel          eq id (
+    //                  )           $           !       &&      ||
+    /* u- */ {SHIFT, REDUCE, REDUCE, REDUCE, REDUCE, SHIFT, SHIFT, REDUCE,
+              REDUCE, SHIFT, REDUCE, REDUCE},
+    /* / * */
+    {SHIFT, REDUCE, REDUCE, REDUCE, REDUCE, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* +- */
+    {SHIFT, SHIFT, REDUCE, REDUCE, REDUCE, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* rel*/
+    {SHIFT, SHIFT, SHIFT, ERROR, REDUCE, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* eq */
+    {SHIFT, SHIFT, SHIFT, SHIFT, ERROR, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* id */
+    {ERROR, REDUCE, REDUCE, REDUCE, REDUCE, ERROR, ERROR, REDUCE, REDUCE, ERROR,
+     REDUCE, REDUCE},
+    /* (  */
+    {SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, EQUAL, ERROR, SHIFT,
+     SHIFT, SHIFT},
+    /* )  */
+    {ERROR, REDUCE, REDUCE, REDUCE, REDUCE, ERROR, ERROR, REDUCE, REDUCE, ERROR,
+     REDUCE, REDUCE},
+    /* $  */
+    {SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, ERROR, ERROR, SHIFT,
+     SHIFT, SHIFT},
+    /* !  */
+    {SHIFT, REDUCE, REDUCE, REDUCE, REDUCE, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* && */
+    {SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     REDUCE, REDUCE},
+    /* || */
+    {SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, SHIFT, REDUCE, REDUCE, SHIFT,
+     SHIFT, REDUCE}};
 
 /*
  * Vloží zarážku (ITEM_STOP_MARK) nad nejvyšší terminál na zásobníku.
@@ -198,8 +224,8 @@ void stack_insert_stop_mark(ExprStack *stack) {
     StackItem *temp =
         realloc(stack->items, stack->capacity * sizeof(StackItem));
     if (temp == NULL) {
-      fprintf(stderr, "Chyba realokace zasobniku vyrazu\n");
       expr_stack_free(stack);
+      print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
       error_exit(99);
     }
     stack->items = temp;
@@ -226,6 +252,10 @@ void stack_insert_stop_mark(ExprStack *stack) {
  * Provede redukci prvků nad nejvyšší zarážkou na neterminál E.
  * Parametr stack -> Ukazatel na zásobník výrazů.
  * Při neplatném pravidlu uvolní zásobník a ukončí program přes error_exit(2).
+ * Pro funkci byla využita AI na kostru funke
+ * Prompt: Ahoj, dělám precedenční analýzu a chystám se udělat
+ * pravidlo pro "reduce", ale vůbec nevím jak začít,
+ * můžeš mi pomcot s kostrou?
  */
 void reduce_rule(ExprStack *stack) {
   StackItem
@@ -237,8 +267,8 @@ void reduce_rule(ExprStack *stack) {
     StackItem *top_item = expr_stack_top(stack);
     if (top_item == NULL) {
       // Dno zásobníku bez nalezení zarážky -> neplatný výraz
-      fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
       expr_stack_free(stack);
+      error_syntax("Syntakticka chyba ve vyrazu.");
       error_exit(2);
     }
 
@@ -249,8 +279,8 @@ void reduce_rule(ExprStack *stack) {
 
     } else if (count >= 3) {
       // Více než 3 prvky nemohou odpovídat žádnému pravidlu -> chyba
-      fprintf(stderr, "Syntakticka chyba ve vyrazu (více než 3 prvky).\n");
       expr_stack_free(stack);
+      error_syntax("Syntakticka chyba ve vyrazu.(více než 3 prvky)");
       error_exit(2);
 
     } else {
@@ -272,7 +302,7 @@ void reduce_rule(ExprStack *stack) {
       case TOKEN_IDENTIFIER:
         if (stack_used[0].node != NULL) {
           new_node = stack_used[0].node;
-        }else {
+        } else {
           new_node = ast_new_identifier(stack_used[0].token.attribute.s_val);
           free(stack_used[0].token.attribute.s_val);
         }
@@ -355,7 +385,8 @@ void reduce_rule(ExprStack *stack) {
       case TOKEN_OP_AND:
       case TOKEN_OP_OR:
         // E op E
-        new_node = ast_new_bin_op(stack_used[1].token.type,stack_used[2].node,stack_used[0].node);
+        new_node = ast_new_bin_op(stack_used[1].token.type, stack_used[2].node,
+                                  stack_used[0].node);
         valid = 1;
         break;
 
@@ -369,14 +400,14 @@ void reduce_rule(ExprStack *stack) {
     break;
   }
   if (valid == 0) {
-    fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
     expr_stack_free(stack);
+    error_syntax("Syntakticka chyba ve vyrazu.");
     error_exit(2);
   }
 
   if (new_node == NULL) {
-    fprintf(stderr, "Chyba alokace AST ve vyrazu.\n");
     expr_stack_free(stack);
+    print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
     error_exit(99);
   }
 
@@ -404,8 +435,8 @@ ASTNode *parse_expression(Token *current_token) {
     // 1. Získání nejvyššího terminálu na zásobníku -> určení řádku tabulky
     StackItem *top_terminal = expr_stack_top_terminal(&stack);
     if (top_terminal == NULL) {
-      fprintf(stderr, "Chyba: Ztracen terminal na zasobniku.\n");
       expr_stack_free(&stack);
+      print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
       error_exit(99);
     }
 
@@ -447,8 +478,8 @@ ASTNode *parse_expression(Token *current_token) {
     if (top_idx == 8 && input_idx == 8) {
       if (expr_stack_top(&stack)->type != ITEM_NON_TERMINAL) {
         // Prázdný výraz (na zásobníku zbylo jen '$' bez neterminálu E) -> chyba
-        fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
         expr_stack_free(&stack);
+        error_syntax("Syntakticka chyba ve vyrazu.");
         error_exit(2);
       }
       break;
@@ -458,21 +489,27 @@ ASTNode *parse_expression(Token *current_token) {
     PrecAction action = precedence_table[top_idx][input_idx];
     switch (action) {
     case SHIFT:
+      // Vložení redukční zarážky (<) nad nejvyšší terminál
       stack_insert_stop_mark(&stack);
       ASTNode *call_node = NULL;
       if (current_token->type == TOKEN_IDENTIFIER &&
-        expr_peek_next_token() == TOKEN_LBRAC) {
+          expr_peek_next_token() == TOKEN_LBRAC) {
+        // Volání funkce id(...): celé zpracuje parser (včetně posunu tokenu)
+        // a na zásobník se vloží jako terminál ID
         call_node = parse_func_call();
         Token call_token = {0};
         call_token.type = TOKEN_IDENTIFIER;
         expr_stack_push(&stack, ITEM_TERMINAL, call_token, 0, call_node);
-      }else {
-        expr_stack_push(&stack, ITEM_TERMINAL, *current_token, (input_idx == 0 || input_idx == 9) ? 1 : 0, NULL);
+      } else {
+        // Běžný přesun terminálu; příznak isUnary=1 pro unární +/- -> (0) a !
+        // -> (9)
+        expr_stack_push(&stack, ITEM_TERMINAL, *current_token,
+                        (input_idx == 0 || input_idx == 9) ? 1 : 0, NULL);
         if (current_token->type == TOKEN_LBRAC) {
           bracket++;
+        }
+        *current_token = expr_get_next_token();
       }
-      *current_token = expr_get_next_token();
-    }
       break;
 
     case EQUAL:
@@ -489,13 +526,13 @@ ASTNode *parse_expression(Token *current_token) {
       break;
 
     case ERROR:
-      fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
       expr_stack_free(&stack);
+      error_syntax("Syntakticka chyba ve vyrazu.");
       error_exit(2);
       break;
     }
   }
-    ASTNode *result = expr_stack_top(&stack)->node;
-    expr_stack_free(&stack);
-    return result;
+  ASTNode *result = expr_stack_top(&stack)->node;
+  expr_stack_free(&stack);
+  return result;
 }
