@@ -1,6 +1,8 @@
-//
-// Created by hruza on 08.11.2026.
-//
+/*
+ * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
+ * Soubor:  BST.h
+ * Autor:   Radovan Hrůza (xhruzar00)
+ */
 
 #ifndef SKOLA_IAL_IFJ_BST_H
 #define SKOLA_IAL_IFJ_BST_H
@@ -17,7 +19,7 @@ typedef struct BST Bst;
 // Initializes your BST tree.
 // int (*compare)(...) => function for comparing keys within this tree
 //                      - if null init fails
-BST* BST_init(int (*compare)(const void* ,const void*));
+BST* BST_init(int (*compare)(const void* ,const void*), void (*entry_destructor)(void* entry), void (*key_destructor)(void* entry));
 
 
 // Adds new element to provided tree structure

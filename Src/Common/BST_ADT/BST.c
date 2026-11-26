@@ -1,6 +1,8 @@
-//
-// Created by hruza on 08.11.2026.
-//
+/*
+ * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
+ * Soubor:  BST.c
+ * Autor:   Radovan Hrůza (xhruzar00)
+ */
 
 #include "BST.h"
 #include "../../Logger/logger.h"
@@ -19,6 +21,8 @@ typedef struct BST_Node {
 // tree header structure, it is exposed in BST.h
 struct BST {
     int (*compare)(const void* ,const void*);
+    void (*data_destructor)(void* entry);
+    void (*key_destructor)(void* key);
     struct BST_Node* root;
 };
 
@@ -149,7 +153,7 @@ static BST_Node* insert_node(const Bst* root, BST_Node* node, void* key, void* d
         if (root->compare(key, node->key) > 0) {
             node->right = insert_node(root, node->right, key, data);
         } else {
-            free(node->data);
+            root->data_destructor(data);
             node->data = data;
         }
     }
@@ -195,14 +199,14 @@ static BST_Node* remove_node(const Bst* tree, BST_Node* node, void** data, void*
         *data = node->data;
 
         if (node->left == NULL && node->right == NULL) {
-            free(node->key);
+            tree->key_destructor(node->key);
             free(node);
             return NULL;
         }
 
         if (node->left == NULL || node->right == NULL) {
             BST_Node* child = (node->left != NULL) ? node->left : node->right;
-            free(node->key);
+            tree->key_destructor(node->key);
             free(node);
             return child;
         }
@@ -211,7 +215,7 @@ static BST_Node* remove_node(const Bst* tree, BST_Node* node, void** data, void*
 
         node->right = detach_min_node(node->right, &donor_node);
 
-        free(node->key);
+        tree->key_destructor(node->key);
         node->key = donor_node->key;
         node->data=donor_node->data;
 
@@ -228,14 +232,16 @@ static BST_Node* remove_node(const Bst* tree, BST_Node* node, void** data, void*
     return balance_node(node);
 }
 
-//destory node, leave nothing behind
-static void destroy_node(BST_Node* node) {
+//destroy node, leave nothing behind
+static void destroy_node(Bst* tree, BST_Node* node) {
     if (node == NULL) {
         return;
     }
 
-    destroy_node(node->left);
-    destroy_node(node->right);
+    destroy_node(tree, node->left);
+    destroy_node(tree, node->right);
+    tree->key_destructor(node->key);
+    tree->data_destructor(node->data);
     free(node);
 }
 
@@ -246,9 +252,17 @@ static void destroy_node(BST_Node* node) {
 // Initializes your BST tree.
 // int (*compare)(...) => function for comparing keys within this tree
 //                      - if null init fails
-Bst* BST_init(int (*compare)(const void* ,const void*)) {
+Bst* BST_init(int (*compare)(const void* ,const void*), void (*data_destructor)(void* entry), void (*key_destructor)(void* entry)) {
     if (compare == NULL) {
         DEBUG_ERR("BST_init: missing compare function");
+        return NULL;
+    }
+    if (data_destructor == NULL) {
+        DEBUG_ERR("BST_init: missing destructor");
+        return NULL;
+    }
+    if (key_destructor == NULL) {
+        DEBUG_ERR("BST_init: missing destructor");
         return NULL;
     }
 
@@ -260,6 +274,8 @@ Bst* BST_init(int (*compare)(const void* ,const void*)) {
     }
     bst->root = NULL;
     bst->compare = compare;
+    bst->data_destructor =  data_destructor;
+    bst->key_destructor = key_destructor;
 
     return bst;
 }
@@ -345,6 +361,6 @@ void BST_destory(Bst* tree) {
         return;
     }
 
-    destory_node(tree->root);
+    destroy_node(tree, tree->root);
     free(tree);
 }

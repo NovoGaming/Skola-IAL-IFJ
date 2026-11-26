@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 #include "Logger/logger.h"
 #include "../AST.h"
 // Check AST tree and crash on fault
