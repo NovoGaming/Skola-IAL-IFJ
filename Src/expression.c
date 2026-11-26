@@ -7,6 +7,7 @@
 #include "expression.h"
 #include "AST.h"
 #include "lexer.h"
+#include "logger.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -18,7 +19,7 @@ void expr_stack_init(ExprStack *s) {
   s->capacity = 16;
   s->items = malloc(s->capacity * sizeof(StackItem));
   if (s->items == NULL) {
-    fprintf(stderr, "Chyba alokace pro zasobnik vyrazu\n");
+    print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
     error_exit(99);
   }
   s->top_index = -1;
@@ -38,8 +39,8 @@ void expr_stack_push(ExprStack *s, StackItemType type, Token token, int isUnary,
     s->capacity *= 2;
     StackItem *temp = realloc(s->items, s->capacity * sizeof(StackItem));
     if (temp == NULL) {
-      fprintf(stderr, "Chyba realokace zasobniku vyrazu\n");
       expr_stack_free(s);
+      print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
       error_exit(99);
     }
     s->items = temp;
@@ -223,8 +224,8 @@ void stack_insert_stop_mark(ExprStack *stack) {
     StackItem *temp =
         realloc(stack->items, stack->capacity * sizeof(StackItem));
     if (temp == NULL) {
-      fprintf(stderr, "Chyba realokace zasobniku vyrazu\n");
       expr_stack_free(stack);
+      print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
       error_exit(99);
     }
     stack->items = temp;
@@ -266,8 +267,8 @@ void reduce_rule(ExprStack *stack) {
     StackItem *top_item = expr_stack_top(stack);
     if (top_item == NULL) {
       // Dno zásobníku bez nalezení zarážky -> neplatný výraz
-      fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
       expr_stack_free(stack);
+      error_syntax("Syntakticka chyba ve vyrazu.");
       error_exit(2);
     }
 
@@ -278,8 +279,8 @@ void reduce_rule(ExprStack *stack) {
 
     } else if (count >= 3) {
       // Více než 3 prvky nemohou odpovídat žádnému pravidlu -> chyba
-      fprintf(stderr, "Syntakticka chyba ve vyrazu (více než 3 prvky).\n");
       expr_stack_free(stack);
+      error_syntax("Syntakticka chyba ve vyrazu.(více než 3 prvky)");
       error_exit(2);
 
     } else {
@@ -399,14 +400,14 @@ void reduce_rule(ExprStack *stack) {
     break;
   }
   if (valid == 0) {
-    fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
     expr_stack_free(stack);
+    error_syntax("Syntakticka chyba ve vyrazu.");
     error_exit(2);
   }
 
   if (new_node == NULL) {
-    fprintf(stderr, "Chyba alokace AST ve vyrazu.\n");
     expr_stack_free(stack);
+    print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
     error_exit(99);
   }
 
@@ -434,8 +435,8 @@ ASTNode *parse_expression(Token *current_token) {
     // 1. Získání nejvyššího terminálu na zásobníku -> určení řádku tabulky
     StackItem *top_terminal = expr_stack_top_terminal(&stack);
     if (top_terminal == NULL) {
-      fprintf(stderr, "Chyba: Ztracen terminal na zasobniku.\n");
       expr_stack_free(&stack);
+      print_message(99, verbosity_errors, "Chyba parseru: Chyba alokace\r\n");
       error_exit(99);
     }
 
@@ -477,8 +478,8 @@ ASTNode *parse_expression(Token *current_token) {
     if (top_idx == 8 && input_idx == 8) {
       if (expr_stack_top(&stack)->type != ITEM_NON_TERMINAL) {
         // Prázdný výraz (na zásobníku zbylo jen '$' bez neterminálu E) -> chyba
-        fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
         expr_stack_free(&stack);
+        error_syntax("Syntakticka chyba ve vyrazu.");
         error_exit(2);
       }
       break;
@@ -525,8 +526,8 @@ ASTNode *parse_expression(Token *current_token) {
       break;
 
     case ERROR:
-      fprintf(stderr, "Syntakticka chyba ve vyrazu.\n");
       expr_stack_free(&stack);
+      error_syntax("Syntakticka chyba ve vyrazu.");
       error_exit(2);
       break;
     }

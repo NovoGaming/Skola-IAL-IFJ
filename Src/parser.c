@@ -8,6 +8,7 @@
 #include "AST.h"
 #include "expression.h"
 #include "lexer.h"
+#include "logger.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +43,8 @@ _Noreturn void error_exit(int num) {
 */
 static ASTNode *check_alloc(ASTNode *node) {
   if (node == NULL) {
-    fprintf(stderr, "Chyba alokace AST\n");
+    print_message(99, verbosity_errors,
+                  "Chyba kompilatoru: Chyba alokace AST\r\n");
     error_exit(99);
   }
   return node;
@@ -75,8 +77,8 @@ void expect(TokenType expected) {
     advance();
 
   } else {
-    fprintf(stderr, "Neocekavany token:%d (ocekavany:%d)\n", current_token.type,
-            expected);
+    error_syntax("Neocekavany token:%d (ocekavany:%d)", current_token.type,
+                 expected);
     error_exit(2);
   }
 }
@@ -92,8 +94,8 @@ char *expect_identifier(void) {
     string = current_token.attribute.s_val;
     advance();
   } else {
-    fprintf(stderr, "Neocekavany token:%d (ocekavany:Token_IDENTIFIER)\n",
-            current_token.type);
+    error_syntax("Neocekavany token:%d (ocekavany:IDENTIFIER)",
+                 current_token.type);
     error_exit(2);
   }
   return string;
@@ -117,8 +119,8 @@ void expect_statement_end(void) {
     return;
 
   } else {
-    fprintf(stderr, "Neocekavany token:%d (ocekavany:Konec výrazu ';'/EOL)\n",
-            current_token.type);
+    error_syntax("Neocekavany token:%d (ocekavany:EOL||BLOCK_END)",
+                 current_token.type);
     error_exit(2);
   }
 }
@@ -142,7 +144,8 @@ void parse_prolog(void) {
   // očekáváme ID "ifj26"
   if (current_token.type != TOKEN_IDENTIFIER ||
       strcmp(current_token.attribute.s_val, "ifj26") != 0) {
-    fprintf(stderr, "Syntakticka chyba 2: Ocekavan identifikator 'ifj26'\n");
+    error_syntax("Neocekavany token:%d (ocekavany:ID ifj26)",
+                 current_token.type);
     error_exit(2);
   }
 
@@ -193,8 +196,8 @@ ASTNode *parse_params(void) {
 
     } else {
       free(name);
-      fprintf(stderr, "Neocekavany token:%d (ocekavany:datový typ)\n",
-              current_token.type);
+      error_syntax("Neocekavany token:%d (ocekavany:Datový typ)",
+                   current_token.type);
       error_exit(2);
     }
 
@@ -290,8 +293,8 @@ ASTNode *parse_variable(void) {
       advance();
     } else {
       free(name);
-      fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n",
-              current_token.type);
+      error_syntax("Neocekavany token:%d (ocekavany:Datový typ)",
+                   current_token.type);
       error_exit(2);
     }
   }
@@ -442,8 +445,8 @@ ASTNode *parse_block(void) {
       break;
 
     default:
-      fprintf(stderr, "Neocekavany token:%d (ocekavany: Prikaz bloku)\n",
-              current_token.type);
+      error_syntax("Neocekavany token:%d (ocekavany:Příkaz bloku)",
+                   current_token.type);
       error_exit(2);
     }
     ast_append(&head, temp);
@@ -479,8 +482,8 @@ ASTNode *parse_function(bool ismain) {
       advance();
     } else { // pokud je : musí následovat typ funkce
       free(name);
-      fprintf(stderr, "Neocekavany token:%d (ocekavany datovy typ)\n",
-              current_token.type);
+      error_syntax("Neocekavany token:%d (ocekavany:Datový typ)",
+                   current_token.type);
       error_exit(2);
     }
   }
@@ -537,12 +540,14 @@ ASTNode *parse_program(void) {
         if (current_token.type == TOKEN_KW_DEF) {
           ast_append(&head, parse_function(1));
         } else {
-          fprintf(stderr, "Ocekavan 'def' za '@main'\n");
+          error_syntax("Neocekavany token:%d (ocekavany:'def' za 'main')",
+                       current_token.type);
           error_exit(2);
         }
 
       } else {
-        fprintf(stderr, "Syntakticka chyba 2: Ocekavano 'main' za '@'\n");
+        error_syntax("Neocekavany token:%d (ocekavany:'main' za '@')",
+                     current_token.type);
         error_exit(2);
       }
       break;
@@ -552,7 +557,8 @@ ASTNode *parse_program(void) {
       break;
 
     default:
-      fprintf(stderr, "Syntakticka chyba na nejvyšší úrovni\n");
+      error_syntax("Neocekavany token:%d (ocekavany:DEF || '@')",
+                   current_token.type);
       error_exit(2);
     }
   }
@@ -585,7 +591,7 @@ ASTNode *parse_func_call(void) {
  */
 ASTNode *parse(TokenStream *stream) {
   if (stream == NULL) {
-    fprintf(stderr, "Parser dostal prázdný ukazatel\n");
+    print_message(99, verbosity_errors, "Parser dostal prázdný ukazatel\r\n");
     error_exit(99);
   }
 

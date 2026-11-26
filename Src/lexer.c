@@ -5,6 +5,7 @@
  * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #include "lexer.h"
+#include "logger.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +36,8 @@ int string_init(DynamicString *s) {
 int string_reset(DynamicString *s) {
   if (s->str == NULL) { // pokud ještě není vytvořen => vytvoření
     if (string_init(s) != 0) {
+      print_message(99, verbosity_errors,
+                    "Chyba kompilatoru: Chyba alokace\r\n");
       exit(99);
     }
   }
@@ -55,7 +58,8 @@ int string_add_character(DynamicString *s, char c) {
     char *string_temp = realloc(s->str, s->capacity);
     if (string_temp == NULL) {
       free(s->str);
-      fprintf(stderr, "Chyba realokace paměti\n");
+      print_message(99, verbosity_errors,
+                    "Chyba kompilatoru: Chyba alokace\r\n");
       exit(99);
     }
     s->str = string_temp;
@@ -137,7 +141,7 @@ Token get_next_token(void) {
       }
 
       if (c == '\t') {
-        fprintf(stderr, "Lexikalni chyba 1: Tabulator v odsazeni\n");
+        error_lexical("Tabulator v odsazení");
         exit(1);
       }
 
@@ -152,7 +156,7 @@ Token get_next_token(void) {
               valid = 1;
           }
           if (!valid) {
-            fprintf(stderr, "Lexikalni chyba 1: Neplatna uroven odsazeni\n");
+            error_lexical("Neplatná úroveň odsazení");
             exit(1);
           }
         }
@@ -229,7 +233,7 @@ Token get_next_token(void) {
     if (c == '0') {
       c = fgetc(stdin);
       if (isdigit(c) || c == '_') {
-        fprintf(stderr, "Lexikální chyba 1: 0 na začátku nenulového čísla  \n");
+        error_lexical("0 na začátku nenulového čísla");
         exit(1);
       }
       ungetc(c, stdin);
@@ -246,9 +250,7 @@ Token get_next_token(void) {
         c = fgetc(stdin);
         if (!isdigit(c) &&
             c != '_') { // za '_' musí následovat číslo nebo další '_'
-          fprintf(
-              stderr,
-              "Lexikální chyba 1: Za '_' v číslé nenásleduje číslo ani '_' \n");
+          error_lexical("Za '_' nenásleduje číslo ani '_'");
           exit(1);
         }
         continue;
@@ -297,7 +299,7 @@ Token get_next_token(void) {
 
           // za "E/e" musí náalsedovat číslo
           if (!isdigit(c)) {
-            fprintf(stderr, "Lexikální chyba 1: Nepllatný exponent \n");
+            error_lexical("Neplatný exponent");
             exit(1);
           }
           string_add_character(&word, c);
@@ -305,7 +307,7 @@ Token get_next_token(void) {
           continue;
 
         } else {
-          fprintf(stderr, "Lexikální chyba 1:Více než 1 'E/e' v čísle \n");
+          error_lexical("Více než jedno E/e v čísle");
           exit(1);
         }
 
@@ -364,8 +366,7 @@ Token get_next_token(void) {
 
       while (1) {
         if (c == EOF) {
-          fprintf(stderr,
-                  "Lexikalni chyba 1: Neukonceny vicekradkovy string\n");
+          error_lexical("Neukončený víceřádkový string");
           exit(1);
         }
 
@@ -396,8 +397,7 @@ Token get_next_token(void) {
       // Větev pro jednořádkový string
       while (c != '"') {
         if (c == '\n' || c == EOF) {
-          fprintf(stderr,
-                  "Lexikální chyba 1: Jednořádkový string obsahuje EOL/EOF\n");
+          error_lexical("Jednořádkový string obsahue EOL/EOF");
           exit(1);
         }
         // podporují se určité escape sekvence
@@ -420,8 +420,7 @@ Token get_next_token(void) {
             string_add_character(&word, '\t');
             break;
           default:
-            fprintf(stderr,
-                    "Lexikální chyba 1: Nepodporovaná escape sekvence\n");
+            error_lexical("Nepodporovaná escape sekvence");
             exit(1);
             break;
           }
@@ -511,7 +510,7 @@ Token get_next_token(void) {
             break;
 
           case EOF:
-            fprintf(stderr, "Lexikalni chyba 1: Neukonceny blokovy komentar\n");
+            error_lexical("Neukočený komentář");
             exit(1);
           }
         }
@@ -592,7 +591,7 @@ Token get_next_token(void) {
         token.type = TOKEN_OP_OR;
         return token;
       }
-      fprintf(stderr, "Za | nenásleduje další | \n");
+      error_lexical("Za '|' nenásleduje další '|'");
       exit(1);
 
     case '&':
@@ -601,7 +600,7 @@ Token get_next_token(void) {
         token.type = TOKEN_OP_AND;
         return token;
       }
-      fprintf(stderr, "Za & nenásleduje další & \n");
+      error_lexical("Za '&' nenásleduje další '&'");
       exit(1);
 
     // Před koncem souboru uzavřeme všechny otevřené odsazené bloky
@@ -624,7 +623,7 @@ Token get_next_token(void) {
       return token;
 
     default:
-      fprintf(stderr, "Lexikalni chyba 1: Neznamy znak '%c'\n", c);
+      error_lexical("Neznamy znak '%c'", c);
       exit(1);
     }
   }
@@ -640,7 +639,7 @@ Token get_next_token(void) {
  */
 int lexer(TokenStream *stream) {
   if (stream == NULL) {
-    fprintf(stderr, "Main předal prázdný ukazatel\n");
+    print_message(99, verbosity_errors, "Chyba kompilatoru: Chyba alokace\r\n");
     exit(99);
   }
 
@@ -650,7 +649,8 @@ int lexer(TokenStream *stream) {
     stream->length = 0;
     stream->tokens = malloc(stream->capacity * sizeof(Token));
     if (stream->tokens == NULL) {
-      fprintf(stderr, "Chyba alokace\n");
+      print_message(99, verbosity_errors,
+                    "Chyba kompilatoru: Chyba alokace\r\n");
       exit(99);
     }
   }
@@ -666,7 +666,8 @@ int lexer(TokenStream *stream) {
       stream->capacity *= 2;
       Token *temp = realloc(stream->tokens, stream->capacity * sizeof(Token));
       if (temp == NULL) {
-        fprintf(stderr, "Chyba alokace\n");
+        print_message(99, verbosity_errors,
+                      "Chyba kompilatoru: Chyba alokace\r\n");
         exit(99);
       }
       stream->tokens = temp;
