@@ -1,6 +1,8 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #include "parser.h"
 #include "AST.h"
@@ -36,7 +38,7 @@ _Noreturn void error_exit(int num) {
 /*
 - Kontrola alokace
 - Parametr *node -> uzel který chceme kontrolovat
-- Vrací uzel v případě úspechu, 99 naopak
+- Vrací uzel v případě úspechu, jinak se ukočuje s kódem 99
 */
 static ASTNode *check_alloc(ASTNode *node) {
   if (node == NULL) {
@@ -224,11 +226,7 @@ TokenType expr_peek_next_token(void) {
 
 /*
  * Zpracuje seznam argumentů při volání funkce uvnitř závorek '(...)'.
- * Argumentem smí být pouze term:
- *   - identifikátor proměnné
- *   - číselný literál
- *   - String
- *   - Unit
+ *Díky rozšíření FUNEXP může být argumentem term i funkce
  */
 ASTNode *parse_call_args(void) {
   if (current_token.type == TOKEN_RBRAC) { // v případě prázdné funkce
@@ -255,14 +253,9 @@ ASTNode *parse_call_args(void) {
 }
 
 /*
- * Zpracuje pravou stranu přiřazení, inicializace proměnné, příkazu return
- * nebo těla jednořádkové funkce.
- *
- * Pomocí lookaheadu rozlišuje:
- *   - volání funkce: pokud je aktuální token ID a hned za ním následuje '('
- *   - obecný výraz:  ve všech ostatních případech
+ * Zavolá parse_expression a poté očekává konec
  */
-ASTNode *parse_expression_or_call(void) {
+ASTNode *parse_expression_and_end(void) {
   ASTNode *head = NULL;
 
   head = parse_expression(&current_token);
@@ -306,7 +299,7 @@ ASTNode *parse_variable(void) {
   expect(TOKEN_OP_ASSIGN); // poviné "="
 
   head = check_alloc(
-      ast_new_var_decl(isVar, name, type, parse_expression_or_call()));
+      ast_new_var_decl(isVar, name, type, parse_expression_and_end()));
   free(name);
   return head;
 }
@@ -319,19 +312,18 @@ ASTNode *parse_variable(void) {
  *   2. Příkaz přiřazení ("x = výraz-nebo-volání") -> za ID je '='
  *   3. Samostatné volání funkce ("foo(arg1, arg2)") -> za ID je '('
  */
-ASTNode *parse_assignment_or_call(void) {
+ASTNode *parse_assignment_or_call() {
   ASTNode *head = NULL;
   char *name;
 
   if (expr_peek_next_token() == TOKEN_OP_ASSIGN) {
     name = expect_identifier();
     expect(TOKEN_OP_ASSIGN);
-    head = check_alloc(ast_new_assign(name, parse_expression_or_call()));
+    head = check_alloc(ast_new_assign(name, parse_expression_and_end()));
     free(name);
 
   } else {
-    head = parse_expression(&current_token);
-    expect_statement_end();
+    head = parse_expression_and_end();
   }
   return head;
 }
@@ -431,7 +423,7 @@ ASTNode *parse_block(void) {
         advance();
         break;
       } else {
-        temp = check_alloc(ast_new_return(parse_expression_or_call()));
+        temp = check_alloc(ast_new_return(parse_expression_and_end()));
         break;
       }
 
@@ -446,8 +438,7 @@ ASTNode *parse_block(void) {
     case TOKEN_KW_TRUE:
     case TOKEN_KW_FALSE:
     case TOKEN_NOT:
-      temp = parse_expression(&current_token);
-      expect_statement_end();
+      temp = parse_expression_and_end();
       break;
 
     default:
@@ -510,7 +501,7 @@ ASTNode *parse_function(bool ismain) {
 
   } else {
     node = check_alloc(ast_new_func_def(name, ismain, 1, params, type,
-                                        parse_expression_or_call()));
+                                        parse_expression_and_end()));
     free(name);
   }
   return node;
@@ -568,6 +559,10 @@ ASTNode *parse_program(void) {
   return check_alloc(ast_new_program(head));
 }
 
+/*
+ * Zpracuje volání funkce ve tvaru id(arg1, arg2, ...) (volaná z expression.c).
+ * Vrací ukazatel na nový uzel AST (AST_FUNC_CALL).
+ */
 ASTNode *parse_func_call(void) {
   ASTNode *args = NULL;
   ASTNode *head = NULL;
@@ -585,8 +580,8 @@ ASTNode *parse_func_call(void) {
 /*
  * Vstupní bod parseru
  * Parametr stream -> Ukazatel na naplněný TokenStream z lexeru
- * Vrací 0, pokud je celý vstupní program syntakticky platný; při chybě volá
- * error_exit().
+ * Vrací ASTNode, pokud je celý vstupní program syntakticky platný; při chybě
+ * volá error_exit().
  */
 ASTNode *parse(TokenStream *stream) {
   if (stream == NULL) {

@@ -1,6 +1,8 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #include "expression.h"
 #include "AST.h"
@@ -107,7 +109,7 @@ typedef enum {
 /*
  * Přeloží typ tokenu na index řádku/sloupce v precedenční tabulce.
  * Parametr type -> Typ tokenu.
- * Vrací index 1 až 8 (8 reprezentuje konec výrazu '$').
+ * Vrací index 1 až 11 (8 reprezentuje konec výrazu '$').
  */
 int get_op_index(TokenType type) {
   switch (type) {
@@ -249,6 +251,10 @@ void stack_insert_stop_mark(ExprStack *stack) {
  * Provede redukci prvků nad nejvyšší zarážkou na neterminál E.
  * Parametr stack -> Ukazatel na zásobník výrazů.
  * Při neplatném pravidlu uvolní zásobník a ukončí program přes error_exit(2).
+ * Pro funkci byla využita AI na kostru funke
+ * Prompt: Ahoj, dělám precedenční analýzu a chystám se udělat
+ * pravidlo pro "reduce", ale vůbec nevím jak začít,
+ * můžeš mi pomcot s kostrou?
  */
 void reduce_rule(ExprStack *stack) {
   StackItem
@@ -482,15 +488,20 @@ ASTNode *parse_expression(Token *current_token) {
     PrecAction action = precedence_table[top_idx][input_idx];
     switch (action) {
     case SHIFT:
+      // Vložení redukční zarážky (<) nad nejvyšší terminál
       stack_insert_stop_mark(&stack);
       ASTNode *call_node = NULL;
       if (current_token->type == TOKEN_IDENTIFIER &&
           expr_peek_next_token() == TOKEN_LBRAC) {
+        // Volání funkce id(...): celé zpracuje parser (včetně posunu tokenu)
+        // a na zásobník se vloží jako terminál ID
         call_node = parse_func_call();
         Token call_token = {0};
         call_token.type = TOKEN_IDENTIFIER;
         expr_stack_push(&stack, ITEM_TERMINAL, call_token, 0, call_node);
       } else {
+        // Běžný přesun terminálu; příznak isUnary=1 pro unární +/- -> (0) a !
+        // -> (9)
         expr_stack_push(&stack, ITEM_TERMINAL, *current_token,
                         (input_idx == 0 || input_idx == 9) ? 1 : 0, NULL);
         if (current_token->type == TOKEN_LBRAC) {

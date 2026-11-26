@@ -1,7 +1,8 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
- * Soubor:  AST.h
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #ifndef AST_H
 #define AST_H
@@ -241,7 +242,7 @@ ASTNode *ast_new_bin_op(TokenType op, ASTNode *left, ASTNode *right);
 
 /*
  - Přidá nový uzel volání unárního operátoru
- - Parametr op -> typ operátoru (-, +)
+ - Parametr op -> typ operátoru (-, +, !)
  - Parametr *right -> ukazatel na pravou část výrazu
  */
 ASTNode *ast_new_un_op(TokenType op, ASTNode *right);
@@ -261,7 +262,7 @@ void ast_append(ASTNode **head, ASTNode *new_node);
 
 /*
  - Převede typ tokenu z lexeru na datový typ AST
- - Parametr token_type -> typ tokenu (Int, Double, String, Unit, Empty)
+ - Parametr token_type -> typ tokenu (Int, Double, String, Unit, Bool, Empty)
  */
 ASTDataType ast_token_to_type(TokenType token_type);
 

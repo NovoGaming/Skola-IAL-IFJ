@@ -1,6 +1,8 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #include "lexer.h"
 #include <ctype.h>
@@ -42,10 +44,10 @@ int string_reset(DynamicString *s) {
   return 0;
 }
 
-/**
+/*
  * Připojí jeden znak na konec dynamického řetězce a při potřebě zdvojnásobí
  * kapacitu. Příjmá s -> Ukazatel na cílový DynamicString. Příjmá c -> Přidávaný
- * znak. Vrací 0 při úspěchu, -1 při selhání realokace paměti.
+ * znak. Vrací 0 při úspěchu, naopak se ukončuje s kódem 99
  */
 int string_add_character(DynamicString *s, char c) {
   if (s->capacity <= s->length + 1) { // kontrola dostatečné kapacity

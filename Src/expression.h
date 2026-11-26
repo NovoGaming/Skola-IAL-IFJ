@@ -1,6 +1,8 @@
 /*
  * Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
  * Autor:   Samuel Zubák (xzubaks00)
+ * AI: Při implementaci byla využita AI, a to Gemini pro (moduly pro/neon)
+ * Využita byla především na code review a debugging, dále na pochopení zadání
  */
 #ifndef EXPRESSION_H
 #define EXPRESSION_H
@@ -96,8 +98,16 @@ ASTNode *parse_expression(Token *current_token);
  */
 _Noreturn void error_exit(int num);
 
+/*
+ * Funkce zkonteoluje typ dalšího token (bez sežrání)
+ * Vrací typ přístího tokenu
+ */
 TokenType expr_peek_next_token(void);
 
+/*
+ * Zpracuje volání funkce ve tvaru id(arg1, arg2, ...) (volaná z expression.c).
+ * Vrací ukazatel na nový uzel AST (AST_FUNC_CALL).
+ */
 ASTNode *parse_func_call(void);
 
 #endif
