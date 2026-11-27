@@ -1,5 +1,5 @@
-#include "Common/SymTable/symtable.h"
 #include "semantic.h"
+#include "symtable.h"
 #define MAX_NESTING 1024
 typedef struct {
   int level;

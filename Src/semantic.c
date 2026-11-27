@@ -5,11 +5,12 @@
 #include <stdlib.h>
 
 // DEBUG ZNACKY
-char *names[] = {
-    "AST_PROGRAM",   "AST_FUNC_DEF",   "AST_PARAM",      "AST_VAR_DECL",
-    "AST_ASSIGN",    "AST_IF",         "AST_WHILE",      "AST_RETURN",
-    "AST_FUNC_CALL", "AST_BIN_OP",     "AST_UNARY_OP",   "AST_IDENTIFIER",
-    "AST_LIT_INT",   "AST_LIT_STRING", "AST_LIT_DOUBLE", "AST_LIT_UNIT"};
+char *names[] = {"AST_PROGRAM",  "AST_FUNC_DEF",   "AST_PARAM",
+                 "AST_VAR_DECL", "AST_ASSIGN",     "AST_IF",
+                 "AST_WHILE",    "AST_RETURN",     "AST_FUNC_CALL",
+                 "AST_BIN_OP",   "AST_UNARY_OP",   "AST_IDENTIFIER",
+                 "AST_LIT_INT",  "AST_LIT_STRING", "AST_LIT_DOUBLE",
+                 "AST_LIT_UNIT", "AST_BOOL_TRUE",  "AST_BOOL_FALSE"};
 char *datatypes[] = {"DATA_TYPE_EMPTY", "DATA_TYPE_INT", "DATA_TYPE_STRING",
                      "DATA_TYPE_DOUBLE", "DATA_TYPE_UNIT"};
 
@@ -266,6 +267,10 @@ ASTDataType check_expr(semantic_ctx *C, ASTNode *node) {
   case AST_BIN_OP:
     // assert_last_node(node);
     return check_bin_op(C, node);
+  case AST_BOOL_TRUE:
+    return DATA_TYPE_BOOL;
+  case AST_BOOL_FALSE:
+    return DATA_TYPE_BOOL;
   case AST_UNARY_OP:
     assert_last_node(node);
     if (node->data.un_op.op == TOKEN_OP_MINUS)

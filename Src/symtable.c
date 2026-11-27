@@ -2,7 +2,7 @@
 // Created by hruza on 26.11.2026.
 //
 
-#include "Common/SymTable/symtable.h"
+#include "symtable.h"
 
 #include <stdio.h>
 #include <stdlib.h>

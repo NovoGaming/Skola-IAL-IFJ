@@ -181,6 +181,12 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
     EMIT(C, "PUSHS float@%a", node->data.double_val);
     return DATA_TYPE_DOUBLE;
     break;
+  case AST_BOOL_TRUE:
+    EMIT(C, "PUSHS bool@true");
+    return DATA_TYPE_BOOL;
+  case AST_BOOL_FALSE:
+    EMIT(C, "PUSHS bool@false");
+    return DATA_TYPE_BOOL;
     // Binarni operace
   case AST_BIN_OP: {
     TokenType tok = node->data.bin_op.op;
@@ -513,7 +519,7 @@ void generate_code(ASTNode *node, char *main_name) {
     EMIT(C, "POPS TF@value"); // zahodit
     EMIT(C, "JUMPIFEQ _ItoStr_NIL TF@typval string@nil");
     // assert BOOL
-    EMIT(C, "JUMPIFEQ _ItoStr_FALSE TF@typval bool@false");
+    EMIT(C, "JUMPIFEQ _ItoStr_FALSE TF@value bool@false");
     EMIT(C, "PUSHS string@true");
     EMIT(C, "RETURN");
     EMIT(C, "LABEL _ItoStr_INT");

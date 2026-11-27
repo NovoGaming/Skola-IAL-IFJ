@@ -6,7 +6,7 @@
 #define SKOLA_IAL_IFJ_SYMTABLE_H
 
 #endif //SKOLA_IAL_IFJ_SYMTABLE_H
-#include "../../AST.h"
+#include "AST.h"
 typedef struct {
 	ASTNode* node;
 	char* name;
