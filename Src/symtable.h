@@ -1,6 +1,9 @@
-//
-// Created by hruza on 26.11.2026.
-//
+/*
+* Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
+ * Soubor:  BST.c
+ * Autor:   Radovan Hrůza (xhruzar00)
+ * IA: Pri implementaci byla použita IA pro objasnění zadání a specifických vlastností C kódu
+ */
 
 #ifndef SKOLA_IAL_IFJ_SYMTABLE_H
 #define SKOLA_IAL_IFJ_SYMTABLE_H

@@ -1,3 +1,8 @@
+/*
+* Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
+ * Autor:   Michal holoubek (x247006)
+ */
+
 #include "codeGen.h"
 // #include "Common/SymTable/symtable.h"
 // Include pres sym_vstack.h

@@ -1,3 +1,8 @@
+/*
+* Projekt: Překladač jazyka IFJ26 (IFJ/IAL 2026/2027)
+ * Autor:   Michal holoubek (x247006)
+ */
+
 #include "../Src/Logger/logger.h"
 int main(int argc, char **argv) {
   DEBUG_ERR("Not good!");

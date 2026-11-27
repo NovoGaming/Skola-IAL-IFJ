@@ -1,21 +1,17 @@
-# STRUKTUROVANA VERZE
-# NEZAPOMEN PRED ODEVZDANIM NAHRADIT VYSTUPNI VERZI!
+# VYSTUPNI VERZE
 
-OBJECTS = Src/logger.o Src/lexer.o Src/semantic.o  Src/codeGen.o Src/parser.o Src/expression.o Src/AST.o Src/sym_vstack.o Src/symtable.o Src/BST.o
+OBJECTS = src/logger.o src/lexer.o src/semantic.o src/AST.o src/codeGen.o src/parser.o src/expression.o src/BST.o src/codeGen.o src/semantic.o src/sym_vstack.o src/symtable.o
+SOURCES = src/logger.c Tests/test_logger.c src/logger.h 
 
-SOURCES = Src/codeGen.c Src/codeGen.h Src/semantic.h Src/semantic.c Src/BST.h Src/BST.c Src/lexer.h Src/parser.h Src/logger.c Src/logger.h Src/Main.c Src/AST.h Src/AST.c Src/sym_vstack.c Src/sym_vstack.h
 
-#SOURCES = Src/CodeGen/codeGen.c Src/CodeGen/codeGen.h Src/Semantic/semantic.h Src/Semantic/semantic.c Src/Semantic/BST_ADT/BST.h Src/Semantic/BST_ADT/BST.c Src/expression.h Src/parser.c Src/parser.h Src/Logger/logger.c Src/Logger/logger.h Src/lexer.c Src/lexer.h Src/Common/AST/AST.h Src/Common/AST/AST.c Src/Common/types.h Src/Common/tokens.h Src/expression.c Src/Main.c Src/AST.h Src/AST.c
-CFLAGS += '-DIMMEDIATE_ABORT' '-ISrc'
-
-build: $(OBJECTS) Src/Main.o
+build: CFLAGS += '-DIMMEDIATE_ABORT'
+build: $(OBJECTS) src/Main.o
 	$(CC) $(CFLAGS) $^ -o compiler
 
 debug: CFLAGS += '-DDEBUG' '-g'
 debug: build
 
 build-check: check debug
-
 # Seznam testu (makefile target, ne soubory!)
 TESTS = test_logger
 
@@ -24,8 +20,7 @@ check:
 	clang-tidy $(SOURCES)
 
 
-test: check
-test: CFLAGS += '-DDEBUG' '-g'
+test: build-check
 test: $(TESTS)
 	valgrind ./test_logger
 
