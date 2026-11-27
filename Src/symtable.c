@@ -2,13 +2,13 @@
 // Created by hruza on 26.11.2026.
 //
 
-#include "symtable.h"
+#include "Common/SymTable/symtable.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "../BST_ADT/BST.h"
+#include "Common/BST_ADT/BST.h"
 #include "../../Logger/logger.h"
 
 
