@@ -1,7 +1,6 @@
-/// Modified semantic routine,
 #include "codeGen.h"
 // #include "Common/SymTable/symtable.h"
-// Included via vstack
+// Include pres sym_vstack.h
 #include "AST.h"
 #include "logger.h"
 #include "sym_vstack.h"
@@ -11,16 +10,15 @@
 
 #define F_BIF_IN 1
 #define F_BIF_OUT 2
-// Bare has been replaced with "CPU registers" (globals temp1 / temp2)
 #define F_BIF_BARE 4
 #define F_BIF_IN_USE 8
 #define F_BIF_CALL 16
 
-
-
 #define BIF_SUBSTR 0
 #define BIF_TOSTR 1
 #define CRLF "\r\n"
+// Kontrola navratove hodnoty: R1 obsahuje hodnotu nebo nil, nacti vychozi
+// hodnotu do R2
 #define RETCHECK(retval) CRLF "MOVE GF@temp2 " retval CRLF "CALL _IREADFIXRETV"
 struct {
   char *name;
@@ -28,23 +26,23 @@ struct {
   ASTDataType ret_type;
   char *opcode;
 } cg_builtin_functions[] = {
-    {"subStr", F_BIF_CALL, DATA_TYPE_STRING, ""},           // 7
-    {"toStr", F_BIF_CALL, DATA_TYPE_STRING, ""},            // 8
-    {"print", F_BIF_IN, DATA_TYPE_EMPTY, "WRITE GF@temp1"}, // 0
+    {"subStr", F_BIF_CALL, DATA_TYPE_STRING, ""},
+    {"toStr", F_BIF_CALL, DATA_TYPE_STRING, ""},
+    {"print", F_BIF_IN, DATA_TYPE_EMPTY, "WRITE GF@temp1"},
     {"readLine", F_BIF_OUT, DATA_TYPE_STRING,
-     "READ GF@temp1 string" RETCHECK("string@")}, // 1
+     "READ GF@temp1 string" RETCHECK("string@")},
     {"readInt", F_BIF_OUT, DATA_TYPE_INT,
-     "READ GF@temp1 int" RETCHECK("int@0")}, // 2
+     "READ GF@temp1 int" RETCHECK("int@0")},
     {"readDouble", F_BIF_OUT, DATA_TYPE_DOUBLE,
-     "READ GF@temp1 float" RETCHECK("double@0")}, // 3
+     "READ GF@temp1 float" RETCHECK("double@0")},
     {"readBoolean", F_BIF_OUT, DATA_TYPE_BOOL,
-     "READ GF@temp1 bool" RETCHECK("bool@false")}, // 4
+     "READ GF@temp1 bool" RETCHECK("bool@false")},
     {"ord", F_BIF_IN | F_BIF_OUT, DATA_TYPE_INT,
      "POPS GF@temp2" CRLF "STRI2INT GF@temp1 GF@temp2 GF@temp1" CRLF},
-    {"toInt", F_BIF_BARE, DATA_TYPE_INT, "INT2FLOAT"}, // 5
+    {"toInt", F_BIF_BARE, DATA_TYPE_INT, "INT2FLOAT"},
     {"strLength", F_BIF_IN | F_BIF_OUT, DATA_TYPE_INT,
-     "STRLEN GF@temp1 GF@temp1"},                       // 6
-    {"chr", F_BIF_BARE, DATA_TYPE_STRING, "INT2CHARS"}, // 5
+     "STRLEN GF@temp1 GF@temp1"},
+    {"chr", F_BIF_BARE, DATA_TYPE_STRING, "INT2CHARS"},
 };
 
 #define EMIT(ctx, fmt, ...)                                                    \
@@ -62,6 +60,7 @@ typedef struct {
   int outb_count;
   symbol_vstack vst[1];
 } codegen_ctx;
+// Inicializuj tabulku kontextu.
 void clear_codegen_ctx(codegen_ctx *ctx) {
   ctx->F_need_str = 0;
   ctx->level = 0;
@@ -76,6 +75,8 @@ void clear_codegen_ctx(codegen_ctx *ctx) {
 }
 #define WORKAHEAD_BUFFER 256
 #define ALLOCAHEAD_CT 1024
+// Pridej text do pracovniho bufferu.
+//(Viz generovani fce).
 void add_func_part(codegen_ctx *ctx, const char *fmt, ...) {
   va_list vfp_args;
   va_start(vfp_args, fmt);
@@ -93,12 +94,13 @@ void add_func_part(codegen_ctx *ctx, const char *fmt, ...) {
   ctx->outb_count += ct;
   va_end(vfp_args);
 }
-
+// Posli obsah bufferu ven.
 void fpart_flush(codegen_ctx *ctx) {
   fwrite(ctx->out_buf, 1, ctx->outb_count, stdout);
   ctx->outb_count = 0;
 }
 
+// Preved volani vestavene fce na retez instrukci
 ASTDataType emitBIF(codegen_ctx *C, const char *s) {
   for (int i = 0;
        i < sizeof(cg_builtin_functions) / sizeof(*cg_builtin_functions); i++) {
@@ -122,14 +124,19 @@ ASTDataType emitBIF(codegen_ctx *C, const char *s) {
   return DATA_TYPE_EMPTY;
 }
 
+// Problem: IFJcode26 nepodporuje pristup do ramcu nad nami.
+// Tzn. vytvoreni ramce zrusi pristup do ramce, ktery se presunul na LF zasobnik
+// (pres PUSHFRAME). Reseni: Lokalni ramec se pouziva pouze pro funkce. Promenne
+// se behem prekladu prejmenuji na automaticky nazev. Vsechny promenne
+// nadefinujeme na zacatku funkce. (protoze definovat ve smycce zpusobi pad)
 char *codegen_symtab_rename_and_store(codegen_ctx *ct, char *name,
                                       ASTNode *se) {
-  //  char *T1 = *name;
   char temp[64];
   snprintf(temp, 64, "var%i", ct->var_counter++);
   DEBUG_INFO("Installing %s as %s", name, temp);
-  // strdup(temp) uvnitr
+  // vst_operate si udela kopii temp uvnitr
   vst_operate(ct->vst, name, se, temp);
+  // vracime o uroven nahoru
   return strdup(temp);
 }
 
@@ -137,10 +144,8 @@ void generate_block(codegen_ctx *C, ASTNode *node, int in_func);
 ASTDataType generate_expr(codegen_ctx *C, ASTNode *node);
 
 void generate_vardecl(codegen_ctx *C, ASTNode *node) {
-  // assert_node_type(node, AST_VAR_DECL);
   char *new_sym =
       codegen_symtab_rename_and_store(C, node->data.declaration.name, node);
-  //  EMIT(C,"DEFVAR LF@%s", node->data.declaration.name);
   if (node->data.declaration.init) {
     generate_expr(C, node->data.declaration.init);
     EMIT(C, "POPS LF@%s", new_sym);
@@ -148,27 +153,20 @@ void generate_vardecl(codegen_ctx *C, ASTNode *node) {
   free(new_sym);
 }
 
-const char *binops[] = {"ADDS", "SUBS", "MULS", "DIVS","ANDS","ORS"};
-/*
-const char *getvar(codegen_ctx *C, char *nd) {
-  SymtabEntry *se = vst_operate(C->vst, nd, NULL);
-  if (se == NULL)
-    error_compilation("Name lookup error???");
-  else
-    return se->data.declaration.name;
-  return NULL;
-}*/
+const char *binops[] = {"ADDS", "SUBS", "MULS", "DIVS", "ANDS", "ORS"};
 
+// Vygeneruj vyraz a vrat typ.
 ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
-  ASTDataType typ, typ2;
+  ASTDataType typ = DATA_TYPE_EMPTY, typ2;
   switch (node->type) {
   case AST_LIT_INT:
     EMIT(C, "PUSHS int@%i", node->data.int_val);
     return DATA_TYPE_INT;
   case AST_LIT_UNIT:
-    // no-op
+    // nedela nic
     return DATA_TYPE_UNIT;
   case AST_LIT_STRING:
+    // Misto EMIT pouzivame add_func_part, protoze EMIT ukoncuje novym radkem
     add_func_part(C, "PUSHS string@");
     for (int i = 0; node->data.string_val[i] != 0; i++) {
       char ch = node->data.string_val[i];
@@ -183,56 +181,67 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
     EMIT(C, "PUSHS float@%a", node->data.double_val);
     return DATA_TYPE_DOUBLE;
     break;
+    // Binarni operace
   case AST_BIN_OP: {
     TokenType tok = node->data.bin_op.op;
     typ = generate_expr(C, node->data.bin_op.left);
-    if(tok == TOKEN_OP_AND){
-	    EMIT(C,"POPS GF@temp1");
-      	int ix = C->label_counter++;
-	    EMIT(C,"JUMPIFEQ _COP_%i GF@temp1 bool@false",ix);
-    	    typ2 = generate_expr(C, node->data.bin_op.right);
-	    EMIT(C,"POPS GF@temp1");
-	    EMIT(C,"LABEL _COP_%i",ix);
-	    EMIT(C,"PUSHS GF@temp1");
-	    return typ;
+    //"Zkratujici" (short-circuit) logicke operace:
+    // EXPR 1 na zasobniku.
+    // Presun do R1; pokud zrychlujeme, preskocime cely expr2.
+    // Expr2 si hodnotu ulozi taky do R1, aby se po preskoceni hodnota vratila
+    // na zasobnik
+    if (tok == TOKEN_OP_AND) {
+      EMIT(C, "POPS GF@temp1");
+      int ix = C->label_counter++;
+      EMIT(C, "JUMPIFEQ _COP_%i GF@temp1 bool@false", ix);
+      generate_expr(C, node->data.bin_op.right);
+      EMIT(C, "POPS GF@temp1");
+      EMIT(C, "LABEL _COP_%i", ix);
+      EMIT(C, "PUSHS GF@temp1");
+      return typ;
     }
-    if(tok == TOKEN_OP_OR){
-	    EMIT(C,"POPS GF@temp1");
-      	int ix = C->label_counter++;
-	    EMIT(C,"JUMPIFEQ _COP_%i GF@temp1 bool@true",ix);
-    	    typ2 = generate_expr(C, node->data.bin_op.right);
-	    EMIT(C,"POPS GF@temp1");
-	    EMIT(C,"LABEL _COP_%i",ix);
-	    EMIT(C,"PUSHS GF@temp1");
-	    return typ;
+    if (tok == TOKEN_OP_OR) {
+      EMIT(C, "POPS GF@temp1");
+      int ix = C->label_counter++;
+      EMIT(C, "JUMPIFEQ _COP_%i GF@temp1 bool@true", ix);
+      generate_expr(C, node->data.bin_op.right);
+      EMIT(C, "POPS GF@temp1");
+      EMIT(C, "LABEL _COP_%i", ix);
+      EMIT(C, "PUSHS GF@temp1");
+      return typ;
     }
+    // Deleni bere jen plovouci carku.
 
-    if(tok == TOKEN_OP_DIV && typ == DATA_TYPE_INT){
-	    EMIT(C,"INT2FLOATS");
-	    typ = DATA_TYPE_DOUBLE;
+    if (tok == TOKEN_OP_DIV && typ == DATA_TYPE_INT) {
+      EMIT(C, "INT2FLOATS");
+      typ = DATA_TYPE_DOUBLE;
     }
     typ2 = generate_expr(C, node->data.bin_op.right);
-    if(tok == TOKEN_OP_DIV && typ2 == DATA_TYPE_INT){
-	    EMIT(C,"INT2FLOATS");
-	    typ2 = DATA_TYPE_DOUBLE;
+    if (tok == TOKEN_OP_DIV && typ2 == DATA_TYPE_INT) {
+      EMIT(C, "INT2FLOATS");
+      typ2 = DATA_TYPE_DOUBLE;
     }
     DEBUG_INFO("%i\r\n", typ);
     if (typ == DATA_TYPE_INT && typ2 == DATA_TYPE_DOUBLE) {
-      // potreba prevest a prohodit. Pouzijeme R1
+      // potreba upravit prvek pod vrchem zasobniku. Schovame do R1
       EMIT(C, "POPS GF@temp1");
       EMIT(C, "INT2FLOATS");
       EMIT(C, "PUSHS GF@temp1");
-      tok = DATA_TYPE_DOUBLE;
+      typ = DATA_TYPE_DOUBLE;
     }
+    // upravujeme vrchol zasobniku
     if (typ == DATA_TYPE_DOUBLE && typ2 == DATA_TYPE_INT) {
       EMIT(C, "INT2FLOATS");
     }
+    // CONCAT neumi zasobnikovou verzi :(
     if (tok == TOKEN_OP_PLUS && typ == DATA_TYPE_STRING) {
       EMIT(C, "CALL CONCATS");
       C->F_need_str = 1;
+      // Normalni operace
     } else if (tok >= TOKEN_OP_PLUS && tok <= TOKEN_OP_DIV) {
       EMIT(C, "%s", binops[tok - TOKEN_OP_PLUS]);
     } else {
+      // Porovnavaci operace.
       switch (tok) {
       case TOKEN_EQ:
         EMIT(C, "EQS");
@@ -261,17 +270,17 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
     }
   }
     return typ;
-    // emit_stackop(node->data.bin_op.op);
     break;
   case AST_UNARY_OP:
-    if(node->data.un_op.op == TOKEN_OP_MINUS){
-	    // assert_last_node(node);
-	    EMIT(C, "PUSHS int@0");
-	    typ = generate_expr(C, node->data.un_op.right); // TODO
-	    EMIT(C, "SUBS");
-    }else if(node->data.un_op.op == TOKEN_NOT){ // token NOT
-	    typ = generate_expr(C, node->data.un_op.right); // TODO
-	    EMIT(C, "NOTS");
+    if (node->data.un_op.op == TOKEN_OP_MINUS) {
+      // a = -b; implementujeme a = 0 - b
+      EMIT(C, "PUSHS int@0");
+      typ = generate_expr(C, node->data.un_op.right); // TODO
+      EMIT(C, "SUBS");
+    } else if (node->data.un_op.op == TOKEN_NOT) {
+      // token NOT
+      typ = generate_expr(C, node->data.un_op.right); // TODO
+      EMIT(C, "NOTS");
     }
     return typ;
   case AST_IDENTIFIER: {
@@ -280,20 +289,21 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
     EMIT(C, "PUSHS LF@%s", se->name);
     if (se->node->type == AST_PARAM) {
       return se->node->data.param.data_type;
-    } else { // assume == vardef
+    } else { // mela by byt definice
       return se->node->data.declaration.data_type;
     }
   } break;
-    // assert_last_node(node);
-    //    return get_var_type(frame_operate(C, node->data.identifier_name,
-    //    NULL));
+  // volani
   case AST_FUNC_CALL: {
+    // vsechno na zasobnik
     ASTNode *cur = node->data.func_call.args;
     while (cur) {
       generate_expr(C, cur);
       cur = cur->next;
     }
     DEBUG_INFO("calling %s", node->data.func_call.name);
+    // Codegen nema vestavene funkce v tabulce. Takze pokud kod prosel
+    // semantikou a chybi polozka, jde o VF
     SymtabEntry *se =
         symtab_access(C->func_symtab, node->data.func_call.name, NULL);
     if (se == NULL) {
@@ -310,14 +320,13 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
 
 void generate_block(codegen_ctx *C, ASTNode *node, int in_func) {
   ASTNode *curr = node;
-  ASTDataType type = DATA_TYPE_EMPTY; // TODO: bugs?
+  ASTDataType type = DATA_TYPE_EMPTY;
   while (curr) {
     switch (curr->type) {
     case AST_VAR_DECL:
       generate_vardecl(C, curr);
       break;
     case AST_ASSIGN: {
-      // check_assign(C, curr);
       generate_expr(C, curr->data.assign.value);
       EMIT(C, "POPS LF@%s",
            vst_operate(C->vst, curr->data.assign.name, NULL, NULL)->name);
@@ -336,7 +345,8 @@ void generate_block(codegen_ctx *C, ASTNode *node, int in_func) {
       vst_restore(C->vst, L);
     } break;
     case AST_IF:
-      //      check_if(C, curr);
+      // Jednoduche - podminka, skok-na-nepravdu, PAK blok, skok-na-konec, JINAK
+      // blok
       {
         int L = vst_push(C->vst);
         int ix = C->label_counter++;
@@ -353,32 +363,29 @@ void generate_block(codegen_ctx *C, ASTNode *node, int in_func) {
       }
       break;
     case AST_RETURN:
-      // check last node?
+      //"Insanity check" - pokud tato podminka spusti, neco je velmi, velmi
+      // spatne
       if (C->curr_func == NULL)
         error_compilation("RETURN outside func?");
       {
         generate_expr(C, curr->data.return_stmt.return_value);
-        // ASTDataType t2 = C->curr_func->data.func_def.func_return_type;
-        // if (t1 != t2 && !(t1 == DATA_TYPE_INT && t2 == DATA_TYPE_DOUBLE))
-        // error_type_mismatch(
-        //     "Spatny navratovy typ: vracime %s, funkce vraci %s",
-        //     dataname(t1), dataname(t2));
       }
       break;
     case AST_LIT_UNIT:
       break;
     default:
-      //       assert_last_node(curr);
+      // Nemelo by spustit
       if (!in_func && curr->type != AST_FUNC_CALL)
         error_compilation("Not last-node return?? %i", curr->type);
       generate_expr(C, curr);
-      // print_message(99, verbosity_errors, "gblk: Unhandled type %i\r\n",
-      // curr->type);
     }
     curr = curr->next;
   }
 }
-
+// Generovani funkci
+// Protoze vsechny promenne definujeme na zacatku fce, potrebujeme nejdriv
+// vsechny najit. Reseni: vygenerujeme kod do bufferu, vygenerujeme zbytek fce a
+// vysypeme buffer do vystupu
 void generate_funcdef(codegen_ctx *C, ASTNode *node) {
   // assert
   ASTNode *pv_func = C->curr_func;
@@ -389,9 +396,11 @@ void generate_funcdef(codegen_ctx *C, ASTNode *node) {
   se->name = NULL;
   se->node = node;
   symtab_access(C->func_symtab, node->data.func_def.name, se);
+  // zahlavi funkce (navesti, ramec, promenne pozdeji)
   printf("LABEL _F%s\r\n", node->data.func_def.name);
   printf("CREATEFRAME\r\n");
   printf("PUSHFRAME\r\n");
+  // Definujeme parametry jako promenne
   ASTNode *param = node->data.func_def.params;
   while (param) {
     // generate_vardecl(C, param);
@@ -403,12 +412,15 @@ void generate_funcdef(codegen_ctx *C, ASTNode *node) {
     free(name);
     param = param->next;
   }
+  // Blok se pres EMIT posle do bufferu v codegen_ctx
   generate_block(C, node->data.func_def.body, 1);
+  // Mame vse: vygenerujeme promenne
   for (int i = 0; i < C->var_counter; i++) {
     printf("DEFVAR LF@var%i\r\n", i);
   }
   C->var_counter = 0;
   vst_restore(C->vst, L);
+  // pripojime na konec bufferu zapati fce
   if (node->data.func_def.is_main) {
     EMIT(C, "EXIT int@0");
   } else {
@@ -416,9 +428,11 @@ void generate_funcdef(codegen_ctx *C, ASTNode *node) {
     EMIT(C, "RETURN");
     EMIT(C, "");
   }
+  // a vysypeme
   fpart_flush(C);
-  C->curr_func = pv_func;
+  C->curr_func = pv_func; // Priprava pro zanorene fce
 }
+// Progam je seznam fci - vyuzijeme
 void generate_program(codegen_ctx *C, ASTNode *node) {
   ASTNode *nd = node->data.program.function;
   while (nd) {
@@ -431,39 +445,51 @@ void generate_code(ASTNode *node, char *main_name) {
   codegen_ctx context;
   codegen_ctx *C = &context;
   clear_codegen_ctx(C);
+  // Vygeneruj zahlavi souboru: priznak architektury, definice R1/R2 a skok na
+  // @main
   printf(
       ".IFJcode26\r\n\r\nDEFVAR GF@temp1\r\nDEFVAR GF@temp2\r\nJUMP _F%s\r\n",
       main_name);
+  // program
   generate_program(&context, node);
-  // emit BIFs
-  if (cg_builtin_functions[BIF_SUBSTR].flags & F_BIF_IN_USE) {
-    EMIT(C, "LABEL _IsubStr");
-    EMIT(C, "CREATEFRAME");
-    EMIT(C, "DEFVAR TF@end");
+  // Vestavene fce:
+  if (cg_builtin_functions[BIF_SUBSTR].flags &
+      F_BIF_IN_USE) {          // Potrebujeme subStr?
+    EMIT(C, "LABEL _IsubStr"); // ano, navesti
+    EMIT(C, "CREATEFRAME");    // a ramec: nepotrebujeme ukladat na zasobnik
+    EMIT(C, "DEFVAR TF@end");  // Prolog funkce
     EMIT(C, "DEFVAR TF@start");
     EMIT(C, "DEFVAR TF@value");
     EMIT(C, "POPS TF@end");
-    EMIT(C, "POPS TF@start");
+    EMIT(C, "POPS TF@start"); // Poznamka: pokud start >0 a end >= start, end >=
+                              // 0. Nemusime testovat.
     EMIT(C, "POPS TF@value");
     EMIT(C, "STRLEN GF@temp1 TF@value");
-    EMIT(C, "GT GF@temp2 TF@end GF@temp1");   // t2 = end > #n
-    EMIT(C, "LT GF@temp1 TF@start GF@temp1"); // t1 = start < #n
-    EMIT(C, "NOT GF@temp1 GF@temp1");         // T1 = !T1 = start >= #n
-    EMIT(C, "OR GF@temp2 GF@temp2 GF@temp1"); // T2 |= T1
-    EMIT(C, "LT GF@temp1 TF@start int@0");
+    EMIT(C, "GT GF@temp2 TF@end GF@temp1");   // end > #n
+    EMIT(C, "LT GF@temp1 TF@start GF@temp1"); // start >= #n
+    EMIT(C, "NOT GF@temp1 GF@temp1");
     EMIT(C, "OR GF@temp2 GF@temp2 GF@temp1");
-    EMIT(C, "LT GF@temp1 TF@end TF@start");
+    EMIT(C, "LT GF@temp1 TF@start int@0"); // start < 0
     EMIT(C, "OR GF@temp2 GF@temp2 GF@temp1");
-    EMIT(C, "MOVE GF@temp1 string@"); // t1 = empty str
-    EMIT(C, "JUMPIFNEQ _IsubStr_LOOP_EP GF@temp2 bool@true");
-    EMIT(C, "EXIT int@40");
-    EMIT(C, "LABEL _IsubStr_LOOP");
-    EMIT(C, "GETCHAR GF@temp2 TF@value TF@start");
-    EMIT(C, "CONCAT GF@temp1 GF@temp1 GF@temp2");
-    EMIT(C, "ADD TF@start TF@start int@1");
-    EMIT(C, "LABEL _IsubStr_LOOP_EP");
-    EMIT(C, "JUMPIFNEQ _IsubStr_LOOP TF@start TF@end");
-    EMIT(C, "PUSHS GF@temp1");
+    EMIT(C, "LT GF@temp1 TF@end TF@start");   // end < start
+    EMIT(C, "OR GF@temp2 GF@temp2 GF@temp1"); // Pokud jedna z podminek
+                                              // spustila, jeden z parametru je
+                                              // spatny a R2 obsahuje TRUE.
+    EMIT(C, "MOVE GF@temp1 string@"); // Pripravime R1 bude vystupni retezec
+    EMIT(C, "JUMPIFNEQ _IsubStr_LOOP_EP GF@temp2 bool@true"); // R2 = false ->
+                                                              // Zacneme smycku
+                                                              // podminkou pro
+                                                              // start = end
+    EMIT(C, "EXIT int@40"); // Doslo k chybe, panika!
+
+    EMIT(C, "LABEL _IsubStr_LOOP");                // Smycka
+    EMIT(C, "GETCHAR GF@temp2 TF@value TF@start"); // Vezmeme znak z value na
+                                                   // pozici start
+    EMIT(C, "CONCAT GF@temp1 GF@temp1 GF@temp2");  // a pripojime na konec R1
+    EMIT(C, "ADD TF@start TF@start int@1"); // Posuneme pozici start doprava
+    EMIT(C, "LABEL _IsubStr_LOOP_EP");      // (zaciname podminkou)
+    EMIT(C, "JUMPIFNEQ _IsubStr_LOOP TF@start TF@end"); // Lisi se -> opakovat
+    EMIT(C, "PUSHS GF@temp1"); // Dej retezec (R1) na zasobnik a skonci
     EMIT(C, "RETURN");
     // T1 = start < 0 || start > end ->!T = end >= start >= 0
     // T2 = end > start
@@ -476,9 +502,11 @@ void generate_code(ASTNode *node, char *main_name) {
     EMIT(C, "DEFVAR TF@value");
     EMIT(C, "DEFVAR TF@typval");
     EMIT(C, "POPS TF@value");
-    EMIT(C, "PUSHS TF@value");
+    EMIT(C, "PUSHS TF@value"); // Typ -> typval; projdi vsecnhy typy a neco
+                               // vyber
     EMIT(C, "TYPE TF@typval TF@value");
-    //	EMIT(C,"DPRINT TF@typval");
+    //	EMIT(C,"DPRINT TF@typval");				//Retezec "Pokud
+    // typ = X, vrat Y".
     EMIT(C, "JUMPIFEQ _ItoStr_INT TF@typval string@int");
     EMIT(C, "JUMPIFEQ _ItoStr_FLT TF@typval string@float");
     EMIT(C, "JUMPIFEQ _ItoStr_STR TF@typval string@string");
@@ -514,13 +542,15 @@ void generate_code(ASTNode *node, char *main_name) {
     EMIT(C, "PUSHS GF@temp1");
     EMIT(C, "RETURN");
   }
+  // READ instrukce vraci nil, ne vychozi hodnotu.
+  // Subrutina: pokud R1 = null, R2 -> R1.
   EMIT(C, "LABEL _IREADFIXRETV");
   EMIT(C, "JUMPIFNEQ _IREADFIXRETV_RET GF@temp1 nil@nil");
   EMIT(C, "MOVE GF@temp1 GF@temp2");
   EMIT(C, "LABEL _IREADFIXRETV_RET");
   EMIT(C, "RETURN");
   symtab_destruct(C->func_symtab);
-  // free
+  // vypust vestavene fce a uvolni buffer
   fpart_flush(C);
   free(C->out_buf);
 }

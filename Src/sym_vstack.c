@@ -4,19 +4,20 @@
 #include <stdlib.h>
 #include <string.h>
 
-// void symtab_entry_destructor(SymtabEntry *se) {} // noop
-
+// Destruktor VStack polozek
 void SE_destruct(SymtabEntry *se) {
   free(se->name);
   free(se);
 }
 
+// Udelej dalsi virtualni uroven
 int vst_push(symbol_vstack *C) {
   int lv = C->level++;
   C->symtabs[lv] = symtab_init((void (*)(void *))SE_destruct);
   return lv;
 }
 
+// Obnov uroven a uvolni prvky
 void vst_restore(symbol_vstack *C, int lv) {
   DEBUG_INFO("restoring to level %i", lv);
   while (C->level > lv) {

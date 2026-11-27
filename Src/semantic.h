@@ -22,5 +22,6 @@ SymtabEntry *symtab_remove(struct symtab *table, char *name);
 void symtab_destruct(struct symtab *st,
                      void (*entry_destructor)(SymtabEntry *));
 #endif
-// Check AST tree and crash on fault
+
+// Over obsah nebo spadni
 char *checkSemantics(ASTNode *node);

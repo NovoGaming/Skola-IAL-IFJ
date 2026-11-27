@@ -3,6 +3,8 @@
 #include "logger.h"
 #include "sym_vstack.h"
 #include <stdlib.h>
+
+// DEBUG ZNACKY
 char *names[] = {
     "AST_PROGRAM",   "AST_FUNC_DEF",   "AST_PARAM",      "AST_VAR_DECL",
     "AST_ASSIGN",    "AST_IF",         "AST_WHILE",      "AST_RETURN",
@@ -10,6 +12,8 @@ char *names[] = {
     "AST_LIT_INT",   "AST_LIT_STRING", "AST_LIT_DOUBLE", "AST_LIT_UNIT"};
 char *datatypes[] = {"DATA_TYPE_EMPTY", "DATA_TYPE_INT", "DATA_TYPE_STRING",
                      "DATA_TYPE_DOUBLE", "DATA_TYPE_UNIT"};
+
+// Vestavene funkce. Kod uvnitr codegenu.
 struct BIF {
   char *name;
   ASTDataType ret_type;
@@ -26,13 +30,14 @@ struct BIF {
                          {"subStr", DATA_TYPE_STRING, "svalue,istart,iend"},
                          {"ord", DATA_TYPE_INT, "svalue,iindex"},
                          {"chr", DATA_TYPE_STRING, "icode"}};
-
+// Semantic CTX.
 typedef struct {
   ASTNode *curr_func;
   ASTNode *main_func;
   symbol_vstack vst[1];
 } semantic_ctx;
 
+// Nacti vestavene fce do nejvyssi tabulky
 void initRootSymtab(symbol_vstack *ctx) {
   for (int i = 0; i < sizeof(builtin_functions) / sizeof(*builtin_functions);
        i++) {
@@ -72,6 +77,7 @@ void initRootSymtab(symbol_vstack *ctx) {
 ASTDataType check_block(semantic_ctx *C, ASTNode *node);
 ASTDataType check_expr(semantic_ctx *C, ASTNode *node);
 
+// makra pro kontrolu typu tagu atd
 #define typename(type)                                                         \
   (type >= sizeof(names) / sizeof(*names) ? "???" : names[type])
 #define dataname(type)                                                         \
@@ -84,11 +90,14 @@ ASTDataType check_expr(semantic_ctx *C, ASTNode *node);
   if (node->next)                                                              \
     print_message(99, verbosity_errors, "%s not at end\r\n",                   \
                   typename(node->type));
+
+// Zkontroluj parametr
 void check_param(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_PARAM);
   (void)vst_operate(C->vst, node->data.param.name, node, NULL);
 }
 
+// Zkontroluj deklaraci parametru a uloz ji do tabulky
 void check_vardecl(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_VAR_DECL);
   (void)vst_operate(C->vst, node->data.declaration.name, node, NULL);
@@ -100,11 +109,13 @@ void check_vardecl(semantic_ctx *C, ASTNode *node) {
         "promenne %s: chceme %s, dostali jsme %s", node->data.declaration.name,
         dataname(node->data.declaration.data_type), dataname(typ));
 }
+
 void check_cond(semantic_ctx *C, ASTNode *cond) {
   ASTDataType t = check_expr(C, cond);
   if (t != DATA_TYPE_BOOL)
     error_type_mismatch("podminky: %s neni bool", t);
 }
+
 void check_while(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_WHILE);
   check_cond(C, node->data.while_stmt.cond);
@@ -113,6 +124,7 @@ void check_while(semantic_ctx *C, ASTNode *node) {
   check_block(C, node->data.while_stmt.body);
   vst_restore(C->vst, level);
 }
+
 void check_if(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_IF);
   check_cond(C, node->data.if_stmt.cond);
@@ -124,6 +136,7 @@ void check_if(semantic_ctx *C, ASTNode *node) {
   check_block(C, node->data.if_stmt.else_body);
   vst_restore(C->vst, level);
 }
+
 ASTDataType get_var_type(ASTNode *node) {
   if (node == NULL)
     DEBUG_ERROR("node is null");
@@ -139,8 +152,9 @@ ASTDataType get_var_type(ASTNode *node) {
       DEBUG_ERROR("bad node %s", typename(node->type));
       return DATA_TYPE_EMPTY;
     }
-  return DATA_TYPE_EMPTY; // no IMMEDIATE_ABORT compat
+  return DATA_TYPE_EMPTY;
 }
+
 ASTDataType check_bin_op(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_BIN_OP);
   ASTDataType t_l = check_expr(C, node->data.bin_op.left);
@@ -153,8 +167,11 @@ ASTDataType check_bin_op(semantic_ctx *C, ASTNode *node) {
   case TOKEN_OP_MINUS:
   case TOKEN_OP_MUL:
   case TOKEN_OP_DIV:
-    if (t_l == DATA_TYPE_INT && t_r == DATA_TYPE_INT)
+    if (t_l == DATA_TYPE_INT && t_r == DATA_TYPE_INT) {
+      if (node->data.bin_op.op == TOKEN_OP_DIV)
+        return DATA_TYPE_DOUBLE; // deleni jen float
       return DATA_TYPE_INT;
+    }
     if ((t_l == DATA_TYPE_INT || t_l == DATA_TYPE_DOUBLE) &&
         (t_r == DATA_TYPE_INT || t_r == DATA_TYPE_DOUBLE))
       return DATA_TYPE_DOUBLE;
@@ -186,6 +203,7 @@ ASTDataType check_bin_op(semantic_ctx *C, ASTNode *node) {
   }
   return DATA_TYPE_EMPTY;
 }
+
 ASTDataType check_func_call(semantic_ctx *C, ASTNode *node) {
   ASTNode *def_node =
       vst_operate(C->vst, node->data.func_call.name, NULL, NULL)->node;
@@ -223,6 +241,7 @@ ASTDataType check_func_call(semantic_ctx *C, ASTNode *node) {
   }
   return def_node->data.func_def.func_return_type;
 }
+
 ASTDataType check_expr(semantic_ctx *C, ASTNode *node) {
   switch (node->type) {
   case AST_IDENTIFIER:
@@ -273,13 +292,11 @@ void check_assign(semantic_ctx *C, ASTNode *node) {
   if (def_node->type != AST_VAR_DECL)
     error_compilation("AST ERROR - AST_ACCES to %s", typename(def_node->type));
   if (def_node->data.declaration.data_type != typ)
-    // TODO: check err code
     error_type_mismatch(": pokus o zapis %s do %s : %s", dataname(typ),
                         node->data.assign.name,
                         dataname(def_node->data.declaration.data_type));
 }
 
-// ASTDataType check_binexpr(semantic_ctx
 ASTDataType check_block(semantic_ctx *C, ASTNode *node) {
   ASTNode *curr = node;
   ASTDataType type = DATA_TYPE_EMPTY; // TODO: bugs?
@@ -318,8 +335,6 @@ ASTDataType check_block(semantic_ctx *C, ASTNode *node) {
     default:
       assert_last_node(curr);
       return check_expr(C, curr);
-      // print_message(99,verbosity_errors,"Unhandled type
-      // %s\r\n",typename(curr->type));
     }
     curr = curr->next;
   }
@@ -342,9 +357,7 @@ void check_funcdef(semantic_ctx *C, ASTNode *node) {
     check_param(C, curr);
     curr = curr->next;
   }
-  // SymtabEntry *last = curr;
   check_block(C, node->data.func_def.body);
-  // restore
   C->curr_func = NULL;
   vst_restore(C->vst, level);
 }
@@ -357,61 +370,6 @@ void check_program(semantic_ctx *C, ASTNode *node) {
     nd = nd->next;
   }
 }
-/*
-ASTDataType check_function(struct
-        ASTNode *curr = node;
-        SymtabEntry* ste = NULL;
-        while(curr){
-                switch (curr->type) {
-                case AST_FUNC_CALL:
-                        recur_print(curr->data.func_call.args,depth+1);
-                        break;
-                case AST_LIT_STRING:
-                        break;
-                case AST_LIT_UNIT:
-                        break;
-                case AST_LIT_DOUBLE:
-                        break;
-                case AST_LIT_INT:
-                        break;
-                case AST_IDENTIFIER:
-                        break;
-                case AST_RETURN:
-                        if(curr->data.return_stmt.return_value)
-                                recur_print(curr->data.return_stmt.return_value,depth+1);
-                        break;
-                case AST_VAR_DECL:
-                        recur_print(curr->data.declaration.init,depth+1);
-                        break;
-                case AST_IF:
-                        recur_print(curr->data.if_stmt.cond,depth+1);
-                        recur_print(curr->data.if_stmt.then_body,depth+1);
-                        recur_print(curr->data.if_stmt.else_body,depth+1);
-                        break;
-                case AST_WHILE:
-                        recur_print(curr->data.while_stmt.cond,depth+1);
-                        recur_print(curr->data.while_stmt.body,depth+1);
-                        break;
-                case AST_BIN_OP:
-                        recur_print(curr->data.bin_op.left,depth+1);
-                        recur_print(curr->data.bin_op.right,depth+1);
-                        break;
-                case AST_UNARY_OP:
-                        recur_print(curr->data.un_op.right,depth+1);
-                        break;
-                case AST_ASSIGN:
-                        recur_print(curr->data.assign.value,depth+1);
-                        break;
-                case AST_PARAM:
-                        break;
-                default:
-                        error_compilation("Necekany token %s", curr->type >=
-sizeof(names)/sizeof(*names)?"???" : names[curr->type]);
-                }
-                curr = curr->next;
-        }
-        return -1; //todo
-}*/
 
 #ifdef DEBUG
 // TODO: Multi-function recursion? (symtab notes)
