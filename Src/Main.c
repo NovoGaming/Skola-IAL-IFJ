@@ -19,4 +19,5 @@ int main(int argc, char **argv) {
   ASTNode *nd = parse(&tokstr);
   char *mainfunc = checkSemantics(nd);
   generate_code(nd, mainfunc);
+  ast_free(nd);
 }

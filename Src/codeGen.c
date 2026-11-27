@@ -1,5 +1,7 @@
 /// Modified semantic routine,
 #include "codeGen.h"
+// #include "Common/SymTable/symtable.h"
+// Included via vstack
 #include "AST.h"
 #include "logger.h"
 #include "sym_vstack.h"
@@ -9,56 +11,13 @@
 
 #define F_BIF_IN 1
 #define F_BIF_OUT 2
-//Bare has been replaced with "CPU registers" (globals temp1 / temp2)
+// Bare has been replaced with "CPU registers" (globals temp1 / temp2)
 #define F_BIF_BARE 4
 #define F_BIF_IN_USE 8
 #define F_BIF_CALL 16
 
-const char *tokname[] = {
-    "TOKEN_KW_DEF",
-    "TOKEN_KW_DO",
-    "TOKEN_KW_ELSE",
-    "TOKEN_KW_IF",
-    "TOKEN_KW_IMPORT",
-    "TOKEN_KW_RETURN",
-    "TOKEN_KW_THEN",
-    "TOKEN_KW_VAL",
-    "TOKEN_KW_VAR",
-    "TOKEN_KW_WHILE",
-    "TOKEN_KW_TYPE_DOUBLE",
-    "TOKEN_KW_TYPE_INT",
-    "TOKEN_KW_TYPE_STRING",
-    "TOKEN_KW_TYPE_UNIT",
-    "TOKEN_IDENTIFIER",
-    "TOKEN_LIT_INT",
-    "TOKEN_LIT_STRING",
-    "TOKEN_LIT_DOUBLE",
-    "TOKEN_OP_ASSIGN",
-    "TOKEN_OP_PLUS",
-    "TOKEN_OP_MINUS",
-    "TOKEN_OP_MUL",
-    "TOKEN_OP_DIV",
-    "TOKEN_EQ",
-    "TOKEN_NEQ",
-    "TOKEN_LT",
-    "TOKEN_GT",
-    "TOKEN_LTE",
-    "TOKEN_GTE",
-    "TOKEN_LBRAC",
-    "TOKEN_RBRAC",
-    "TOKEN_COLON",
-    "TOKEN_COMMA",
-    "TOKEN_DOT",
-    "TOKEN_SEMICOLON",
-    "TOKEN_EOL",
-    "TOKEN_EOF",
-    "TOKEN_ERROR",
-    "TOKEN_BLOCK_START",
-    "TOKEN_BLOCK_END",
 
-    "TOKEN_AT",
 
-};
 #define BIF_SUBSTR 0
 #define BIF_TOSTR 1
 #define CRLF "\r\n"
@@ -69,8 +28,8 @@ struct {
   ASTDataType ret_type;
   char *opcode;
 } cg_builtin_functions[] = {
-    {"subStr", F_BIF_CALL, DATA_TYPE_STRING, ""},         // 7
-    {"toStr", F_BIF_CALL, DATA_TYPE_STRING, ""},          // 8
+    {"subStr", F_BIF_CALL, DATA_TYPE_STRING, ""},           // 7
+    {"toStr", F_BIF_CALL, DATA_TYPE_STRING, ""},            // 8
     {"print", F_BIF_IN, DATA_TYPE_EMPTY, "WRITE GF@temp1"}, // 0
     {"readLine", F_BIF_OUT, DATA_TYPE_STRING,
      "READ GF@temp1 string" RETCHECK("string@")}, // 1
@@ -84,7 +43,7 @@ struct {
      "POPS GF@temp2" CRLF "STRI2INT GF@temp1 GF@temp2 GF@temp1" CRLF},
     {"toInt", F_BIF_BARE, DATA_TYPE_INT, "INT2FLOAT"}, // 5
     {"strLength", F_BIF_IN | F_BIF_OUT, DATA_TYPE_INT,
-     "STRLEN GF@temp1 GF@temp1"},                           // 6
+     "STRLEN GF@temp1 GF@temp1"},                       // 6
     {"chr", F_BIF_BARE, DATA_TYPE_STRING, "INT2CHARS"}, // 5
 };
 
@@ -97,18 +56,19 @@ typedef struct {
   ASTNode *curr_func;
   int var_counter;
   int label_counter;
-  struct symtab *func_symtab;
+  Symtab *func_symtab;
   char *out_buf;
   int outb_limit;
   int outb_count;
   symbol_vstack vst[1];
 } codegen_ctx;
 void clear_codegen_ctx(codegen_ctx *ctx) {
+  ctx->F_need_str = 0;
   ctx->level = 0;
   ctx->curr_func = NULL;
   ctx->var_counter = 0;
   ctx->label_counter = 0;
-  ctx->func_symtab = symtab_alloc();
+  ctx->func_symtab = symtab_init(free);
   ctx->out_buf = NULL;
   ctx->outb_count = 0;
   ctx->outb_limit = 0;
@@ -162,15 +122,15 @@ ASTDataType emitBIF(codegen_ctx *C, const char *s) {
   return DATA_TYPE_EMPTY;
 }
 
-void codegen_symtab_rename_and_store(codegen_ctx *ct, char **name,
-                                     SymtabEntry *se) {
-  char *T1 = *name;
+char *codegen_symtab_rename_and_store(codegen_ctx *ct, char *name,
+                                      ASTNode *se) {
+  //  char *T1 = *name;
   char temp[64];
   snprintf(temp, 64, "var%i", ct->var_counter++);
-  DEBUG_INFO("Installing %s as %s", *name, temp);
-  *name = strdup(temp);
-  vst_operate(ct->vst, T1, se);
-  free(T1);
+  DEBUG_INFO("Installing %s as %s", name, temp);
+  // strdup(temp) uvnitr
+  vst_operate(ct->vst, name, se, temp);
+  return strdup(temp);
 }
 
 void generate_block(codegen_ctx *C, ASTNode *node, int in_func);
@@ -178,15 +138,17 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node);
 
 void generate_vardecl(codegen_ctx *C, ASTNode *node) {
   // assert_node_type(node, AST_VAR_DECL);
-  codegen_symtab_rename_and_store(C, &node->data.declaration.name, node);
+  char *new_sym =
+      codegen_symtab_rename_and_store(C, node->data.declaration.name, node);
   //  EMIT(C,"DEFVAR LF@%s", node->data.declaration.name);
   if (node->data.declaration.init) {
     generate_expr(C, node->data.declaration.init);
-    EMIT(C, "POPS LF@%s", node->data.declaration.name);
+    EMIT(C, "POPS LF@%s", new_sym);
   }
+  free(new_sym);
 }
 
-const char *binops[] = {"ADDS", "SUBS", "MULS", "DIVS"};
+const char *binops[] = {"ADDS", "SUBS", "MULS", "DIVS","ANDS","ORS"};
 /*
 const char *getvar(codegen_ctx *C, char *nd) {
   SymtabEntry *se = vst_operate(C->vst, nd, NULL);
@@ -198,7 +160,7 @@ const char *getvar(codegen_ctx *C, char *nd) {
 }*/
 
 ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
-  ASTDataType typ,typ2;
+  ASTDataType typ, typ2;
   switch (node->type) {
   case AST_LIT_INT:
     EMIT(C, "PUSHS int@%i", node->data.int_val);
@@ -207,32 +169,63 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
     // no-op
     return DATA_TYPE_UNIT;
   case AST_LIT_STRING:
-    add_func_part(C,"PUSHS string@");
+    add_func_part(C, "PUSHS string@");
     for (int i = 0; node->data.string_val[i] != 0; i++) {
       char ch = node->data.string_val[i];
       if (ch >= 0x21 && ch < 0x7f && ch != '\\' && ch != '#')
-        add_func_part(C,"%c",ch);
+        add_func_part(C, "%c", ch);
       else
-        add_func_part(C,"\\%03i", (unsigned char)ch);
+        add_func_part(C, "\\%03i", (unsigned char)ch);
     }
-    add_func_part(C,"\r\n");
+    add_func_part(C, "\r\n");
     return DATA_TYPE_STRING;
   case AST_LIT_DOUBLE:
     EMIT(C, "PUSHS float@%a", node->data.double_val);
     return DATA_TYPE_DOUBLE;
     break;
   case AST_BIN_OP: {
-    typ = generate_expr(C, node->data.bin_op.left);
-    typ2 = generate_expr(C, node->data.bin_op.right);
     TokenType tok = node->data.bin_op.op;
-    if(typ == DATA_TYPE_INT && typ2 == DATA_TYPE_DOUBLE){
-	//potreba prevest a prohodit. Pouzijeme R1
-	EMIT(C,"POPS GF@temp1");
-	EMIT(C,"INT2FLOATS");
-	EMIT(C,"PUSHS GF@temp1");
+    typ = generate_expr(C, node->data.bin_op.left);
+    if(tok == TOKEN_OP_AND){
+	    EMIT(C,"POPS GF@temp1");
+      	int ix = C->label_counter++;
+	    EMIT(C,"JUMPIFEQ _COP_%i GF@temp1 bool@false",ix);
+    	    typ2 = generate_expr(C, node->data.bin_op.right);
+	    EMIT(C,"POPS GF@temp1");
+	    EMIT(C,"LABEL _COP_%i",ix);
+	    EMIT(C,"PUSHS GF@temp1");
+	    return typ;
     }
-    if(typ == DATA_TYPE_DOUBLE && typ2 == DATA_TYPE_INT){
+    if(tok == TOKEN_OP_OR){
+	    EMIT(C,"POPS GF@temp1");
+      	int ix = C->label_counter++;
+	    EMIT(C,"JUMPIFEQ _COP_%i GF@temp1 bool@true",ix);
+    	    typ2 = generate_expr(C, node->data.bin_op.right);
+	    EMIT(C,"POPS GF@temp1");
+	    EMIT(C,"LABEL _COP_%i",ix);
+	    EMIT(C,"PUSHS GF@temp1");
+	    return typ;
+    }
+
+    if(tok == TOKEN_OP_DIV && typ == DATA_TYPE_INT){
 	    EMIT(C,"INT2FLOATS");
+	    typ = DATA_TYPE_DOUBLE;
+    }
+    typ2 = generate_expr(C, node->data.bin_op.right);
+    if(tok == TOKEN_OP_DIV && typ2 == DATA_TYPE_INT){
+	    EMIT(C,"INT2FLOATS");
+	    typ2 = DATA_TYPE_DOUBLE;
+    }
+    DEBUG_INFO("%i\r\n", typ);
+    if (typ == DATA_TYPE_INT && typ2 == DATA_TYPE_DOUBLE) {
+      // potreba prevest a prohodit. Pouzijeme R1
+      EMIT(C, "POPS GF@temp1");
+      EMIT(C, "INT2FLOATS");
+      EMIT(C, "PUSHS GF@temp1");
+      tok = DATA_TYPE_DOUBLE;
+    }
+    if (typ == DATA_TYPE_DOUBLE && typ2 == DATA_TYPE_INT) {
+      EMIT(C, "INT2FLOATS");
     }
     if (tok == TOKEN_OP_PLUS && typ == DATA_TYPE_STRING) {
       EMIT(C, "CALL CONCATS");
@@ -263,7 +256,7 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
         EMIT(C, "NOTS");
         break;
       default:
-        error_compilation("Unexpected token %s\r\n", tokname[tok]);
+        error_compilation("Unexpected token %i\r\n", tok);
       }
     }
   }
@@ -271,19 +264,24 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
     // emit_stackop(node->data.bin_op.op);
     break;
   case AST_UNARY_OP:
-    // assert_last_node(node);
-    EMIT(C, "PUSHS int@0");
-    typ = generate_expr(C, node->data.un_op.right); // TODO
-    EMIT(C, "SUBS");
+    if(node->data.un_op.op == TOKEN_OP_MINUS){
+	    // assert_last_node(node);
+	    EMIT(C, "PUSHS int@0");
+	    typ = generate_expr(C, node->data.un_op.right); // TODO
+	    EMIT(C, "SUBS");
+    }else if(node->data.un_op.op == TOKEN_NOT){ // token NOT
+	    typ = generate_expr(C, node->data.un_op.right); // TODO
+	    EMIT(C, "NOTS");
+    }
     return typ;
   case AST_IDENTIFIER: {
-    SymtabEntry *e = vst_operate(C->vst, node->data.identifier_name, NULL);
-    if (e->type == AST_VAR_DECL) {
-      EMIT(C, "PUSHS LF@%s", e->data.declaration.name);
-      return e->data.declaration.data_type;
-    } else {
-      EMIT(C, "PUSHS LF@%s", e->data.param.name);
-      return e->data.param.data_type;
+    SymtabEntry *se =
+        vst_operate(C->vst, node->data.identifier_name, NULL, NULL);
+    EMIT(C, "PUSHS LF@%s", se->name);
+    if (se->node->type == AST_PARAM) {
+      return se->node->data.param.data_type;
+    } else { // assume == vardef
+      return se->node->data.declaration.data_type;
     }
   } break;
     // assert_last_node(node);
@@ -296,12 +294,13 @@ ASTDataType generate_expr(codegen_ctx *C, ASTNode *node) {
       cur = cur->next;
     }
     DEBUG_INFO("calling %s", node->data.func_call.name);
-    cur = symtab_access(C->func_symtab, node->data.func_call.name, NULL);
-    if (cur == NULL) {
+    SymtabEntry *se =
+        symtab_access(C->func_symtab, node->data.func_call.name, NULL);
+    if (se == NULL) {
       return emitBIF(C, node->data.func_call.name);
     } else
       EMIT(C, "CALL _F%s", node->data.func_call.name);
-    return cur->data.func_def.func_return_type;
+    return se->node->data.func_def.func_return_type;
   } break;
   default:
     error_compilation("TODO expr implement %i", node->type);
@@ -320,12 +319,8 @@ void generate_block(codegen_ctx *C, ASTNode *node, int in_func) {
     case AST_ASSIGN: {
       // check_assign(C, curr);
       generate_expr(C, curr->data.assign.value);
-      SymtabEntry *e = vst_operate(C->vst, curr->data.assign.name, NULL);
-      if (e->type == AST_VAR_DECL) {
-        EMIT(C, "POPS LF@%s", e->data.declaration.name);
-      } else {
-        EMIT(C, "POPS LF@%s", e->data.param.name);
-      }
+      EMIT(C, "POPS LF@%s",
+           vst_operate(C->vst, curr->data.assign.name, NULL, NULL)->name);
     } break;
     case AST_WHILE: {
       int L = vst_push(C->vst);
@@ -390,7 +385,10 @@ void generate_funcdef(codegen_ctx *C, ASTNode *node) {
   C->curr_func = node;
   int L = vst_push(C->vst);
   DEBUG_INFO("Declaring %s", node->data.func_def.name);
-  symtab_access(C->func_symtab, node->data.func_def.name, node);
+  SymtabEntry *se = malloc(sizeof(*se));
+  se->name = NULL;
+  se->node = node;
+  symtab_access(C->func_symtab, node->data.func_def.name, se);
   printf("LABEL _F%s\r\n", node->data.func_def.name);
   printf("CREATEFRAME\r\n");
   printf("PUSHFRAME\r\n");
@@ -398,9 +396,11 @@ void generate_funcdef(codegen_ctx *C, ASTNode *node) {
   while (param) {
     // generate_vardecl(C, param);
     DEBUG_WARN("def %s", param->data.param.name);
-    codegen_symtab_rename_and_store(C, &param->data.param.name, param);
-//    EMIT(C, "DEFVAR LF@%s", param->data.param.name);
-    EMIT(C, "POPS LF@%s", param->data.param.name);
+    char *name =
+        codegen_symtab_rename_and_store(C, param->data.param.name, param);
+    //    EMIT(C, "DEFVAR LF@%s", param->data.param.name);
+    EMIT(C, "POPS LF@%s", name);
+    free(name);
     param = param->next;
   }
   generate_block(C, node->data.func_def.body, 1);
@@ -431,7 +431,9 @@ void generate_code(ASTNode *node, char *main_name) {
   codegen_ctx context;
   codegen_ctx *C = &context;
   clear_codegen_ctx(C);
-  printf(".IFJcode26\r\n\r\nDEFVAR GF@temp1\r\nDEFVAR GF@temp2\r\nJUMP _F%s\r\n", main_name);
+  printf(
+      ".IFJcode26\r\n\r\nDEFVAR GF@temp1\r\nDEFVAR GF@temp2\r\nJUMP _F%s\r\n",
+      main_name);
   generate_program(&context, node);
   // emit BIFs
   if (cg_builtin_functions[BIF_SUBSTR].flags & F_BIF_IN_USE) {
@@ -517,6 +519,8 @@ void generate_code(ASTNode *node, char *main_name) {
   EMIT(C, "MOVE GF@temp1 GF@temp2");
   EMIT(C, "LABEL _IREADFIXRETV_RET");
   EMIT(C, "RETURN");
+  symtab_destruct(C->func_symtab);
+  // free
   fpart_flush(C);
   free(C->out_buf);
 }

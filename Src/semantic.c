@@ -2,6 +2,7 @@
 #include "AST.h"
 #include "logger.h"
 #include "sym_vstack.h"
+#include <stdlib.h>
 char *names[] = {
     "AST_PROGRAM",   "AST_FUNC_DEF",   "AST_PARAM",      "AST_VAR_DECL",
     "AST_ASSIGN",    "AST_IF",         "AST_WHILE",      "AST_RETURN",
@@ -13,10 +14,12 @@ struct BIF {
   char *name;
   ASTDataType ret_type;
   char *params;
+  ASTNode *entry_mimic;
 } builtin_functions[] = {{"print", DATA_TYPE_UNIT, "avalue"},
                          {"readLine", DATA_TYPE_STRING, ""},
                          {"readInt", DATA_TYPE_INT, ""},
                          {"readDouble", DATA_TYPE_DOUBLE, ""},
+                         {"readBoolean", DATA_TYPE_BOOL, ""},
                          {"toStr", DATA_TYPE_STRING, "avalue"},
                          {"toInt", DATA_TYPE_INT, "avalue"},
                          {"strLength", DATA_TYPE_INT, "svalue"},
@@ -61,8 +64,8 @@ void initRootSymtab(symbol_vstack *ctx) {
         last = newtemp;
       }
     }
-    vst_operate(ctx, b->name,
-                ast_new_func_def(b->name, 0, 0, temp, b->ret_type, NULL));
+    b->entry_mimic = ast_new_func_def(b->name, 0, 0, temp, b->ret_type, NULL);
+    vst_operate(ctx, b->name, b->entry_mimic, NULL);
   }
 }
 
@@ -83,12 +86,12 @@ ASTDataType check_expr(semantic_ctx *C, ASTNode *node);
                   typename(node->type));
 void check_param(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_PARAM);
-  (void)vst_operate(C->vst, node->data.param.name, node);
+  (void)vst_operate(C->vst, node->data.param.name, node, NULL);
 }
 
 void check_vardecl(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_VAR_DECL);
-  (void)vst_operate(C->vst, node->data.declaration.name, node);
+  (void)vst_operate(C->vst, node->data.declaration.name, node, NULL);
   ASTDataType typ = check_expr(C, node->data.declaration.init);
   if (node->data.declaration.data_type == DATA_TYPE_EMPTY)
     node->data.declaration.data_type = typ;
@@ -158,6 +161,12 @@ ASTDataType check_bin_op(semantic_ctx *C, ASTNode *node) {
     error_type_mismatch("Nelze zkombinovat %s a %s", dataname(t_l),
                         dataname(t_r));
     break;
+  case TOKEN_OP_AND:
+  case TOKEN_OP_OR:
+    if (t_l == DATA_TYPE_BOOL && t_r == DATA_TYPE_BOOL)
+      return DATA_TYPE_BOOL;
+    error_type_mismatch("Nelze zkombinovat %s a %s", dataname(t_l),
+                        dataname(t_r));
   case TOKEN_EQ:
   case TOKEN_NEQ:
   case TOKEN_LT:
@@ -178,7 +187,8 @@ ASTDataType check_bin_op(semantic_ctx *C, ASTNode *node) {
   return DATA_TYPE_EMPTY;
 }
 ASTDataType check_func_call(semantic_ctx *C, ASTNode *node) {
-  ASTNode *def_node = vst_operate(C->vst, node->data.func_call.name, NULL);
+  ASTNode *def_node =
+      vst_operate(C->vst, node->data.func_call.name, NULL, NULL)->node;
   if (def_node->type != AST_FUNC_DEF)
     error_type_mismatch("Pokus o volani promenne %s",
                         node->data.func_call.name);
@@ -217,7 +227,8 @@ ASTDataType check_expr(semantic_ctx *C, ASTNode *node) {
   switch (node->type) {
   case AST_IDENTIFIER:
     // assert_last_node(node);
-    return get_var_type(vst_operate(C->vst, node->data.identifier_name, NULL));
+    return get_var_type(
+        vst_operate(C->vst, node->data.identifier_name, NULL, NULL)->node);
   case AST_FUNC_CALL:
     // assert_last_node(node);
     return check_func_call(C, node);
@@ -238,9 +249,11 @@ ASTDataType check_expr(semantic_ctx *C, ASTNode *node) {
     return check_bin_op(C, node);
   case AST_UNARY_OP:
     assert_last_node(node);
-    if (node->data.un_op.op != TOKEN_OP_MINUS)
-      error_compilation("Necekany token %i", node->data.un_op.op);
-    return check_expr(C, node->data.un_op.right);
+    if (node->data.un_op.op == TOKEN_OP_MINUS)
+      return check_expr(C, node->data.un_op.right);
+    else if (node->data.un_op.op == TOKEN_NOT)
+      return check_expr(C, node->data.un_op.right);
+    error_compilation("Necekany unary token %i", node->data.un_op.op);
   default:
     error_compilation("TODO expr implement %s", typename(node->type));
     return DATA_TYPE_EMPTY;
@@ -250,7 +263,8 @@ void check_assign(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_ASSIGN);
   ASTDataType typ = check_expr(C, node->data.assign.value);
 
-  ASTNode *def_node = vst_operate(C->vst, node->data.assign.name, NULL);
+  ASTNode *def_node =
+      vst_operate(C->vst, node->data.assign.name, NULL, NULL)->node;
   if (def_node->type == AST_FUNC_DEF)
     error_other("Pokus o zapisu do funkce\r\n");
   if (def_node->type == AST_PARAM || (def_node->type == AST_VAR_DECL &&
@@ -315,7 +329,7 @@ ASTDataType check_block(semantic_ctx *C, ASTNode *node) {
 void check_funcdef(semantic_ctx *C, ASTNode *node) {
   assert_node_type(node, AST_FUNC_DEF);
   C->curr_func = node;
-  vst_operate(C->vst, node->data.func_def.name, node);
+  vst_operate(C->vst, node->data.func_def.name, node, NULL);
   if (node->data.func_def.is_main) {
     C->main_func = node;
     if (node->data.func_def.params != NULL)

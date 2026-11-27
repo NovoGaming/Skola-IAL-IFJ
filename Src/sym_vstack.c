@@ -2,12 +2,18 @@
 #include "logger.h"
 #include "semantic.h"
 #include <stdlib.h>
+#include <string.h>
 
-void symtab_entry_destructor(SymtabEntry *se) {} // noop
+// void symtab_entry_destructor(SymtabEntry *se) {} // noop
+
+void SE_destruct(SymtabEntry *se) {
+  free(se->name);
+  free(se);
+}
 
 int vst_push(symbol_vstack *C) {
   int lv = C->level++;
-  C->symtabs[lv] = symtab_alloc();
+  C->symtabs[lv] = symtab_init((void (*)(void *))SE_destruct);
   return lv;
 }
 
@@ -16,7 +22,7 @@ void vst_restore(symbol_vstack *C, int lv) {
   while (C->level > lv) {
     C->level--;
     DEBUG_INFO("restoring at %i:%p", C->level, C->symtabs[C->level]);
-    symtab_destruct(C->symtabs[C->level], &symtab_entry_destructor);
+    symtab_destruct(C->symtabs[C->level]);
   }
 }
 // Operace nad symboly
@@ -27,24 +33,28 @@ void vst_restore(symbol_vstack *C, int lv) {
 // 	Pokud jiz existuje, selzi
 // 	Pokud ne, uloz do nejhlubsi urovne
 
-SymtabEntry *vst_operate(symbol_vstack *ctx, char *name, SymtabEntry *se) {
+SymtabEntry *vst_operate(symbol_vstack *ctx, char *name, ASTNode *node,
+                         char *newName) {
   DEBUG_INFO("operating over %s", name);
   SymtabEntry *e;
   for (int i = ctx->level - 1; i >= 0; i--) {
     e = symtab_access(ctx->symtabs[i], name, NULL);
     if (e != NULL) {
-      if (se == NULL)
+      if (node == NULL)
         return e;
       else
         error_redefined_symbol("symbol", name);
     }
   }
-  if (se == NULL)
+  if (node == NULL)
     error_missing_symbol("symbol", name);
   if (ctx->level <= 0) {
     error_compilation("Podtekl zasobnik symbolovych");
     return NULL;
   }
-  symtab_access(ctx->symtabs[ctx->level - 1], name, se);
+  e = malloc(sizeof(SymtabEntry));
+  e->name = strdup(newName == NULL ? name : newName);
+  e->node = node;
+  symtab_access(ctx->symtabs[ctx->level - 1], name, e);
   return NULL;
 }

@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "../BST_ADT/BST.h"
-#include "../../Logger/logger.h"
+#include "logger.h"
 
 
 struct SYMTAB {
@@ -44,7 +44,7 @@ Symtab* symtab_init(void (*entry_destructor)(void*)) {
 SymtabEntry* symtab_access(Symtab* table,char* name,SymtabEntry* entry) {
 
     SymtabEntry* symtab_entry = (SymtabEntry*)BST_find(table->symtab, name);
-    if (symtab_entry == NULL) {
+    if (symtab_entry == NULL && entry != NULL) {
         BST_add(table->symtab, name, entry);
         return NULL;
     }

@@ -1,9 +1,9 @@
+#include "Common/SymTable/symtable.h"
 #include "semantic.h"
-
 #define MAX_NESTING 1024
 typedef struct {
   int level;
-  struct symtab *symtabs[MAX_NESTING];
+  Symtab *symtabs[MAX_NESTING];
 } symbol_vstack;
 
 int vst_push(symbol_vstack *C);
@@ -17,4 +17,5 @@ void vst_restore(symbol_vstack *C, int lv);
 // 	Pokud jiz existuje, selzi
 // 	Pokud ne, uloz do nejhlubsi urovne
 
-SymtabEntry *vst_operate(symbol_vstack *ctx, char *name, SymtabEntry *se);
+SymtabEntry *vst_operate(symbol_vstack *ctx, char *name, ASTNode *node,
+                         char *newName);

@@ -1,5 +1,5 @@
 #include "AST.h"
-
+#if 0
 typedef ASTNode SymtabEntry;
 
 struct symtab;
@@ -21,6 +21,6 @@ SymtabEntry *symtab_remove(struct symtab *table, char *name);
 // Uvolni vsechny uzly v tabulce; na polozky zavolej "entry_destructor"
 void symtab_destruct(struct symtab *st,
                      void (*entry_destructor)(SymtabEntry *));
-
+#endif
 // Check AST tree and crash on fault
 char *checkSemantics(ASTNode *node);
