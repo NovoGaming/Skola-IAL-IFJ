@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 #include "AST.h"
 #if 0
 typedef ASTNode SymtabEntry;
@@ -25,3 +26,10 @@ void symtab_destruct(struct symtab *st,
 
 // Over obsah nebo spadni
 char *checkSemantics(ASTNode *node);
+=======
+#include "../Common/AST/AST.h"
+
+
+// Check AST tree and crash on fault
+void checkSemantics(ASTNode *node);
+>>>>>>> 120727975e8f914095faea471ee7e3c79d202724
