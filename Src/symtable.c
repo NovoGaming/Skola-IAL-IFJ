@@ -2,14 +2,14 @@
 // Created by hruza on 26.11.2026.
 //
 
-#include "Common/SymTable/symtable.h"
+#include "symtable.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "Common/BST_ADT/BST.h"
-#include "../../Logger/logger.h"
+#include "BST.h"
+#include "logger.h"
 
 
 struct SYMTAB {
@@ -44,7 +44,7 @@ Symtab* symtab_init(void (*entry_destructor)(void*)) {
 SymtabEntry* symtab_access(Symtab* table,char* name,SymtabEntry* entry) {
 
     SymtabEntry* symtab_entry = (SymtabEntry*)BST_find(table->symtab, name);
-    if (symtab_entry == NULL) {
+    if (symtab_entry == NULL && entry != NULL) {
         BST_add(table->symtab, name, entry);
         return NULL;
     }

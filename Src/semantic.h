@@ -1,5 +1,4 @@
-#include "../Common/AST/AST.h"
-
+#include "AST.h"
 
 // Check AST tree and crash on fault
-void checkSemantics(ASTNode *node);
+char *checkSemantics(ASTNode *node);

@@ -1,3 +1,4 @@
+#!/bin/bash
 F=.
 OUT=pak
 mkdir $OUT

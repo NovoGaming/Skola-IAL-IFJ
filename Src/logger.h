@@ -75,8 +75,12 @@ void set_verbosity(int verbosity);
 //   char* format: fprintf format zpravy.
 //   ...: argumenty pro fprintf
 // TODO: pridat varovani printf vararg
-void print_message(int retcode, int level, char *format, ...);
-
+#ifdef IMMEDIATE_ABORT
+__attribute__((noreturn)) void print_message(int retcode, int level,
+                                             const char *format, ...);
+#else
+void print_message(int retcode, int level, const char *format, ...);
+#endif
 // Chybove hlasky:
 
 // Formatovane chybove zpravy - berou format + parametry
@@ -91,16 +95,18 @@ void print_message(int retcode, int level, char *format, ...);
                 "Chyba syntaxe: " format "\r\n" __VA_OPT__(, ) __VA_ARGS__)
 // Chyba 6 - Spatny typ
 #define error_type_mismatch(format, ...)                                       \
-  print_message(6, verbosity_errors, "Chyba semantiky: chybny typ ",           \
-                format "\r\n" __VA_OPT__(, ) __VA_ARGS__)
+  print_message(6, verbosity_errors,                                           \
+                "Chyba semantiky: chybny typ " format "\r\n" __VA_OPT__(, )    \
+                    __VA_ARGS__)
 // Chyba 10 - Ostatni semanticke chyby
 #define error_other(format, ...)                                               \
   print_message(10, verbosity_errors,                                          \
-                "Chyba semantiky:", format "\r\n" __VA_OPT__(, ) __VA_ARGS__)
+                "Chyba semantiky:" format "\r\n" __VA_OPT__(, ) __VA_ARGS__)
 // Chyba 99 - Chyba kompilatoru
 #define error_compilation(format, ...)                                         \
-  print_message(99, verbosity_errors, "Chyba kompilatoru: ",                   \
-                format "\r\n" __VA_OPT__(, ) __VA_ARGS__)
+  print_message(99, verbosity_errors,                                          \
+                "Chyba kompilatoru: " format "\r\n" __VA_OPT__(, )             \
+                    __VA_ARGS__)
 
 // Specificke chyby
 
@@ -118,9 +124,9 @@ void print_message(int retcode, int level, char *format, ...);
 //	bere parametry 'name', 'need' a 'got'
 #define error_param_count_mismatch(name, need, got)                            \
   print_message(5, verbosity_errors,                                           \
-                "Chyba semantiky: %s parametru funkce %s: potrebujeme %s, "    \
-                "dostali jsme %s\r\n",                                         \
-                (need) > (got) ? "Nedostatek" : "Prebytek", name, need, got)
+                "Chyba semantiky: %s parametru funkce %s: potrebujeme %i, "    \
+                "dostali jsme %i\r\n",                                         \
+                (need) > (got) ? "Nedostatek" : "Prebytek", name, got, need)
 // Chyba 5 - Spatny typ parametru
 //	bere jmeno funkce, jmeno parametru, typ v definici, typ pri pouziti
 #define error_param_type_mismatch(func, name, need, got)                       \
@@ -130,11 +136,11 @@ void print_message(int retcode, int level, char *format, ...);
                 func, name, need, got)
 // Chyba 5 - Spatny parametr pro main
 //	bere jmeno funkce, jmeno parametru a typ parametru
-#define error_param_in_main(func, name, type)                                  \
+#define error_param_in_main(func)                                              \
   print_message(5, verbosity_errors,                                           \
-                "Chyba semantiky: Funkce @main '%s' nepodporuje argument %s "  \
-                "typu %s\r\n",                                                 \
-                func, name, type)
+                "Chyba semantiky: Funkce @main '%s' nesmi brat argumenty a "   \
+                "musi vracet Unit ",                                           \
+                func)
 // Chyba 7 - Pokus o prepis nemodifikovatelne promenne
 //	bere jmeno promenne
 #define error_bad_modify(name)                                                 \
@@ -142,6 +148,13 @@ void print_message(int retcode, int level, char *format, ...);
                 "Chyba semantiky: pokus o modifikaci nemodifikovatelne "       \
                 "promenne '%s'\r\n",                                           \
                 name)
+
+// Kontrola alokace:
+#define assert_alloc(value)                                                    \
+  {                                                                            \
+    if (value == NULL)                                                         \
+      print_message(99, verbosity_errors, "Dosla pamet\r\n");                  \
+  }
 
 // aliasy
 #define DEBUG_ERROR(...) DEBUG_ERR(__VA_ARGS__)

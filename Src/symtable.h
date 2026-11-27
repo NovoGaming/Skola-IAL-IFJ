@@ -6,8 +6,11 @@
 #define SKOLA_IAL_IFJ_SYMTABLE_H
 
 #endif //SKOLA_IAL_IFJ_SYMTABLE_H
-
-typedef ASTNode SymtabEntry;
+#include "AST.h"
+typedef struct {
+	ASTNode* node;
+	char* name;
+} SymtabEntry;
 
 typedef struct SYMTAB Symtab;
 
